@@ -72,8 +72,9 @@ It can still make mistakes. Watch it when the work matters. Details: [SECURITY.m
 
 ## About the dragon
 
-Glide has its own building tools for creatures and castles in Blender ([`agent/blender_kit.py`](agent/blender_kit.py)). The AI chooses the
-shape, colours, sizes and camera, and Glide builds it step by step. It can't model anything you can imagine yet.
+You describe it, the AI chooses the shape, colours, sizes and camera, and Glide builds it in Blender step by step. Its own building tools
+([`agent/blender_kit.py`](agent/blender_kit.py)) cover creatures, castles, skies, simple objects, materials, lighting, cameras and motion.
+Creatures and castles come out the most detailed today; more kinds of models are planned.
 
 ## License
 
