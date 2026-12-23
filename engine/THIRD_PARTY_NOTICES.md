@@ -1,41 +1,5 @@
 # Third-party notices
 
-## Freefall
-
-Viola takes ideas and adapted code from [Freefall](https://github.com/walidboulanouar/freefall), an open-source
-voice and screen agent, under its MIT licence. What came from it:
-
-- Several actions in one model reply, each checked against the fresh screen before it runs, the rest dropped
-  when the screen no longer fits (Freefall's line-by-line commands and stale-plan check) — `src/agent.rs`.
-- Low-level keyboard and mouse hooks for Esc twice and for noticing the user take over, which never swallow
-  input and stop everything if they fail — `src/hooks.rs` (adapted from `clients/windows/src/hooks.rs`).
-- Instant commands with no model call ("scroll down", "next tab", "press enter", "open notepad"), exact
-  phrasings only, browser shortcuts only in a browser — `src/instant.rs` (adapted from `src/freefall/instant.py`).
-
-```
-MIT License
-
-Copyright (c) 2026 Freefall contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ## Speech on the PC (fetched only when the user asks for it)
 
 - **Parakeet TDT 0.6B v3** by NVIDIA, CC BY 4.0, https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3; made smaller (int8) for sherpa-onnx by its authors.

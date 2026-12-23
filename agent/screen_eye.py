@@ -1,10 +1,6 @@
 """Viola's eyes on the laptop: fast element reading, change detection, a short memory of what happened on screen,
 terminal recognition, and the checks that stop an old picture from causing a click in the wrong place.
 
-Ideas from freefall (github.com/walidboulanouar/freefall, MIT licence): the luma-grid frame gate, the bounded ring
-of timestamped frames, and judging a target against the newest frame before acting. Rewritten for Viola (Windows,
-UI Automation, PIL).
-
 Nothing here leaves the laptop: frames stay in memory, eight at most, and only while a takeover is on.
 """
 from __future__ import annotations

@@ -1087,7 +1087,7 @@ class Reader:
     # --- Check that the screen still matches the decision ---
 
     def fresh(self, c: dict) -> str | None:
-        """Refuse an action that was decided on a screen that isn't there any more (freefall's stale check)."""
+        """Refuse an action that was decided on a screen that isn't there any more."""
         fid = c.get("fid")
         if fid is None or c.get("action") in ("read", "wait", "mode", "unlock_app", "open_url", "open_app", "open_path", "window", "undo", "redo"):
             return None

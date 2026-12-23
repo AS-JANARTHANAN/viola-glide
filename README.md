@@ -9,9 +9,9 @@
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-f5c26b">
 </p>
 
-![Glide builds a dragon in Blender, puts it on a castle, and starts a video project on a phone](docs/media/demo.gif)
+![Glide builds a dragon in Blender, puts it on a castle, and grades a clip in DaVinci Resolve](docs/media/demo.gif)
 
-<p align="center"><a href="docs/media/demo.mp4">Watch the demo in full quality</a> (24 seconds, no sound). Sped-up parts say so.</p>
+<p align="center"><a href="docs/media/demo.mp4">Watch the demo in full quality</a> (22 seconds, no sound). Sped-up parts say so.</p>
 
 **Viola** is the app. **Glide** is the part of it that uses your screen. It is an open-source computer-use agent, for people who
 want something like ChatGPT's Skydive with their own key and with their phone included. It is a beta: expect rough edges.
@@ -77,7 +77,7 @@ shape, colours, sizes and camera, and Glide builds it step by step. It can't mod
 
 ## License
 
-[MIT](LICENSE). Some ideas and code come from [Freefall](https://github.com/walidboulanouar/freefall) (MIT). Everything else that is
-used is listed in [THIRD_PARTY_NOTICES](engine/THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Created by [AS-JANARTHANAN](https://github.com/AS-JANARTHANAN). The licences of the packages it comes with are in
+[THIRD_PARTY_NOTICES](engine/THIRD_PARTY_NOTICES.md).
 
 An independent project, not affiliated with OpenAI, Google, Anthropic, Groq, Meta, Blender or Blackmagic Design. Their names belong to them.

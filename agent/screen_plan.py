@@ -748,7 +748,7 @@ def in_steps(acts: list[dict], goal: str = "") -> list[dict]:
 
 
 class Flow(list):
-    """The actions of a reply that is still being written (the idea is Freefall's): the first one is carried out while the
+    """The actions of a reply that is still being written: the first one is carried out while the
     model writes the next. Every action has the numbers of the screen it was decided on (self.screen)."""
 
     def __init__(self, screen: str, grid: tuple[int, int] | None = None, goal: str = "", strict: bool = False) -> None:
