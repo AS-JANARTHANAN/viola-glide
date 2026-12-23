@@ -1,0 +1,27 @@
+title = "viola-agent gitleaks config"
+
+[extend]
+useDefault = true
+
+# Extra rules for keys this project's authors have used before.
+[[rules]]
+id = "google-service-account"
+description = "Google / Firebase service account JSON"
+regex = '''"type"\s*:\s*"service_account"'''
+keywords = ["service_account"]
+
+[[rules]]
+id = "google-oauth-refresh-token"
+description = "Google OAuth refresh token"
+regex = '''1//0[0-9A-Za-z_-]{30,}'''
+keywords = ["1//0"]
+
+[[rules]]
+id = "livekit-secret"
+description = "LiveKit API secret assignment"
+regex = '''(?i)livekit_api_secret\s*[=:]\s*['"]?[A-Za-z0-9]{20,}'''
+keywords = ["livekit_api_secret"]
+
+[allowlist]
+description = "Example settings with empty values"
+paths = [ '''agent/\.env\.example''' ]

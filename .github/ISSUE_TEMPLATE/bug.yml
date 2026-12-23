@@ -1,0 +1,29 @@
+name: Something doesn't work
+description: Glide did the wrong thing, or nothing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Please don't post API keys, passwords or private screenshots.**"
+  - type: input
+    id: said
+    attributes: {label: "What did you ask Glide to do?", placeholder: "Open Chrome and go to my downloads"}
+    validations: {required: true}
+  - type: input
+    id: app
+    attributes: {label: "In which app?", placeholder: "Chrome on Windows, or Edits on the phone"}
+    validations: {required: true}
+  - type: textarea
+    id: happened
+    attributes: {label: "What happened, and what did you expect?"}
+    validations: {required: true}
+  - type: dropdown
+    id: how
+    attributes: {label: "How did you give the task?", options: [By voice, By typing, From the Claude app]}
+  - type: input
+    id: ai
+    attributes: {label: "Which AI? (the name only, never the key)", placeholder: "Gemini, free"}
+  - type: input
+    id: version
+    attributes: {label: "Viola, Windows and Android version", placeholder: "0.1.0-beta.1, Windows 11, Android 15"}
+    validations: {required: true}

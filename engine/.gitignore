@@ -1,0 +1,42 @@
+# Build output
+/target/
+**/*.rs.bk
+
+# Secrets: never commit. Configs with keys live outside the repo or in .env (ignored).
+.env
+.env.*
+!.env.example
+*service-account*.json
+*credentials*.json
+*client_secret*.json
+*_token.json
+*token*.json
+gmail_*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Personal data and runtime state
+*.log
+*.jsonl
+logs/
+calls/
+recordings/
+traces/
+memory/
+*.sqlite
+*.db
+*_profile/
+.viola_app_profile/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# long-task logs
+runs/
+bench/entry/results/

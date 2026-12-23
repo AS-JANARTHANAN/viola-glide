@@ -1,0 +1,11 @@
+name: Suggest something
+description: An app Glide should know, or a new command
+labels: [enhancement]
+body:
+  - type: textarea
+    id: task
+    attributes: {label: "What would you like to say to Glide?", placeholder: "In Photoshop, cut out the person and make the background blue"}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: "How do you do it by hand today?"}

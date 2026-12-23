@@ -1,0 +1,17 @@
+# Copy to config/persona.toml for local use only. Never commit the copy.
+# For Python 3.10 without tomli, keep each value on one line as shown.
+assistant_name = "Viola"
+user_name = ""
+# "name" uses user_name when set. Use "" for no address or give a preferred title.
+address = "name"
+
+# The first language is spoken. Transcription listens for all of them.
+languages = ["en-US"]
+custom_vocabulary = ["WhatsApp", "GitHub", "reminder", "meeting", "laptop"]
+speech_style = "Speak clearly and naturally."
+chat_style = "Use plain English."
+
+# Optional greetings, before any name or title.
+morning = "Good morning"
+afternoon = "Good afternoon"
+evening = "Good evening"

@@ -1,0 +1,40 @@
+# Secrets and personal data: never commit
+.env
+.env.*
+!.env.example
+*service-account*.json
+*credentials*.json
+*client_secret*.json
+*token*.json
+google-services.json
+GoogleService-Info.plist
+*.jks
+*.keystore
+key.properties
+local.properties
+
+# Runtime state and logs
+*.log
+*.jsonl
+logs/
+calls/
+
+# Build output
+__pycache__/
+*.pyc
+.venv/
+engine/target/
+dist/
+app/build/
+app/.dart_tool/
+.idea/
+*.iml
+
+# Coding agents' work folders
+.worktrees/
+
+# Your own persona settings (copy of config/persona.example.toml)
+config/persona.toml
+
+# Runtime screen snapshot written by the agent (may hold screen text)
+agent/.screen_now.json

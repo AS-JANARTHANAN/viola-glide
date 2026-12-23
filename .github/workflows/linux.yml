@@ -1,0 +1,32 @@
+# The Linux version is experimental. Until this job has passed once, nothing in it has run on a real Linux.
+name: linux
+# So it is started by hand (Actions, linux, Run workflow). After that, let it run on every push and pull request like ci.yml.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    env: {VIOLA_SCREEN_JOBS: "0", VIOLA_LISTEN: "0"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: {workspaces: engine}
+      - run: cargo test --locked
+        working-directory: engine
+      - run: cargo build --locked --release
+        working-directory: engine
+      - name: what the check on a real display needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox dbus at-spi2-core python3-gi gir1.2-gtk-3.0 xdg-utils desktop-file-utils
+      - name: read, press, type and do a task in a real window
+        run: timeout 180 xvfb-run -a dbus-run-session -- sh engine/tests/linux_fixture/check.sh engine/target/release/viola
+      - name: install without root
+        run: |
+          sh packaging/linux/install.sh
+          desktop-file-validate ~/.local/share/applications/viola-glide.desktop
+          ~/.local/bin/viola-glide version
+          sh packaging/linux/install.sh --remove

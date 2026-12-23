@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Viola Glide
+Comment=Type a task and Glide does it in your own apps (experimental)
+Exec=@BIN@/viola-glide
+Icon=viola-glide
+Terminal=true
+Categories=Utility;Accessibility;
+Keywords=agent;assistant;automation;

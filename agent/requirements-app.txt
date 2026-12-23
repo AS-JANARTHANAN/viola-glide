@@ -1,0 +1,10 @@
+# What the installed app needs (viola_local.py). The server setup has its own list in requirements.txt.
+httpx
+Pillow
+comtypes
+uiautomation
+websockets
+python-dotenv
+pypdf
+cryptography  # the phone link: its own certificate
+segno         # the pairing code

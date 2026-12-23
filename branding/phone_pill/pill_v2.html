@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glide · Phone pill</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; color: #221b32; background: #f5f3f8; font: 14px/1.45 system-ui, sans-serif }
+  main { width: 1116px; margin: 42px auto 64px }
+  header, figcaption, h2 { display: flex; justify-content: space-between; align-items: baseline }
+  header { padding-bottom: 20px; border-bottom: 1px solid #d7d2e1; margin-bottom: 26px }
+  h1 { font-size: 40px; font-weight: 600; letter-spacing: -.045em; line-height: 1.2; margin: 0 }
+  h2, figcaption { font-size: 15px; font-weight: 600; margin: 0 0 10px }
+  small, header span { color: #6e657d; font-size: 12px; font-weight: 500; letter-spacing: .02em }
+  header span { text-transform: uppercase; letter-spacing: .14em; color: #6745aa }
+  section, .pair { display: flex; flex-wrap: wrap; gap: 12px }
+  section { gap: 24px; align-items: flex-start }
+  article { width: 732px }
+  figure { margin: 0 }
+  svg { display: block; font-family: sans-serif }
+  .screen { background: #e2dcee; border-radius: 16px; overflow: hidden }
+  .detail { margin: 26px 0 }
+  .detail svg { border-radius: 20px; background: #e2dcee }
+  .states svg { border-radius: 13px }
+  .phone { border-radius: 26px }
+  .status { font-size: 12px; font-weight: 600; fill: #21182e }
+  .word { font-size: 15px; font-weight: 500; fill: #f4f1ff; text-anchor: middle }
+  .note { font: 500 6px system-ui, sans-serif; text-anchor: middle; fill: #54446b }
+  .caps { font-size: 10.5px; font-weight: 600; fill: #a99fd0; letter-spacing: .85px }
+  .cases { margin-top: 32px; padding-top: 24px; border-top: 1px solid #d7d2e1 }
+  .cases figure { margin-bottom: 12px }
+  aside { width: 360px }
+  aside p { font-size: 16px; color: #645b73; margin: 16px 0 0; max-width: 32ch }
+  .key { display: flex; justify-content: space-between; margin: 23px 0 0; color: #645b73 }
+  .key b { color: #261b3f; font-size: 16px }
+  details { margin-top: 24px; border-top: 1px solid #d7d2e1; padding-top: 18px }
+  summary { cursor: pointer; font-weight: 600; color: #6745aa; margin-bottom: 14px }
+  .full { display: flex; gap: 12px; overflow: auto; margin-top: 12px }
+  #zoom:checked ~ .full svg { width: 720px; height: 1600px; border-radius: 52px }
+  @media(max-width: 1160px) { main { width: 732px; margin: 24px auto } }
+  @media(max-width: 760px) {
+    main, article { width: 360px }
+    h1 { font-size: 26px }
+    header span { font-size: 10px }
+    .detail { overflow-x: auto }
+    .key { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true">
+  <defs>
+    <linearGradient id="glide-upper" gradientUnits="userSpaceOnUse" x1="37.86" y1="215.54" x2="218.14" y2="40.46">
+      <stop offset="0" stop-color="#9A63FF"/>
+      <stop offset="1" stop-color="#E6CCFF"/>
+    </linearGradient>
+    <linearGradient id="glide-lower" gradientUnits="userSpaceOnUse" x1="102.90" y1="202.84" x2="121.12" y2="121.59">
+      <stop offset="0" stop-color="#8B5CFF"/>
+      <stop offset="1" stop-color="#B07CFF"/>
+    </linearGradient>
+    <g id="mark">
+      <path fill="url(#glide-upper)" d="M17.92 195.01 C37.53 165.32 70.13 152.32 103.76 145.66 C124.93 141.47 146.50 139.88 166.90 132.34 C196.32 121.46 215.53 103.53 230.61 76.17 C233.34 71.22 235.60 66.03 238.08 60.99 C233.06 64.51 228.24 68.30 223.11 71.65 C205.83 82.96 186.86 91.87 167.31 98.46 C124.86 112.78 81.60 114.31 47.16 147.18 C40.50 153.53 34.78 160.87 29.87 168.63 C24.68 176.84 20.60 185.68 17.92 195.01 Z"/>
+      <path fill="url(#glide-lower)" d="M38.90 188.49 C54.13 179.92 73.37 179.03 90.53 179.67 C102.05 180.09 113.64 181.11 125.15 179.85 C140.73 178.14 155.84 170.94 167.10 160.05 C174.49 152.91 180.23 144.91 185.13 135.94 C180.98 137.82 176.99 140.03 172.81 141.85 C161.54 146.75 149.42 149.84 137.37 152.09 C125.22 154.36 112.88 155.34 100.71 157.46 C77.97 161.42 54.05 170.34 38.90 188.49 Z"/>
+    </g>
+    <radialGradient id="bloom">
+      <stop stop-color="#8b5cf6" stop-opacity=".42"/>
+      <stop offset=".5" stop-color="#8b5cf6" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#1b1628"/><stop offset="1" stop-color="#0e0c15"/>
+    </linearGradient>
+    <linearGradient id="oldGlass" x2="0" y2="1">
+      <stop stop-color="#292632"/><stop offset=".5" stop-color="#0a090e"/><stop offset="1" stop-color="#060509"/>
+    </linearGradient>
+    <g id="status" class="status">
+      <text x="10" y="24">12:30</text>
+      <g fill="none" stroke="#21182e" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M62 16h10v7h-5l-3 2v-2h-2z"/>
+        <circle cx="83" cy="20" r="4.4"/><path d="m81 20 1.5 1.5 3-3"/>
+        <rect x="334" y="15.5" width="15" height="9" rx="2"/>
+      </g>
+      <path d="M289 25v-3h2v3zm3 0v-5h2v5zm3 0v-8h2v8zm3 0V14h2v11z"/>
+      <text x="303" y="24">93%</text>
+      <rect x="335.6" y="17" width="11.6" height="6" rx="1"/><rect x="350.4" y="18" width="1.6" height="4" rx=".8"/>
+    </g>
+    <circle id="lens" r="9.3" fill="black"/>
+    <g id="logo">
+      <circle r="20" fill="url(#bloom)"/>
+      <use href="#mark" transform="translate(-15 -15) scale(.1171875)"/>
+    </g>
+    <g id="stop">
+      <circle r="15" fill="#d4beff"/>
+      <rect x="-5.5" y="-5.5" width="11" height="11" rx="2" fill="#20152f"/>
+    </g>
+    <g id="tick">
+      <circle r="15" fill="#a7f3d0"/>
+      <path d="M-6 0 -1.5 4 6 -4" stroke="#20152f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    </g>
+    <g id="live">
+      <circle r="7.5" opacity=".16"/><circle r="5.4" opacity=".31"/><circle r="4"/>
+    </g>
+    <g id="previous">
+      <use href="#status"/>
+      <rect x="131" y="5" width="158" height="30" rx="15" fill="url(#oldGlass)" stroke="#43384f" stroke-width=".6"/>
+      <use href="#logo" transform="translate(150 20) scale(.73333)"/>
+      <text x="222" y="24" class="word" style="font-size:12px">Working</text>
+      <use href="#live" transform="translate(253 20) scale(.75)" fill="#a78bfa"/>
+      <circle cx="274" cy="20" r="12" fill="#2b233e"/>
+      <rect x="270" y="16" width="8" height="8" rx="1.6" fill="#cbb9ff"/>
+      <use href="#lens" x="180" y="20"/>
+    </g>
+    <!-- One unit is one dp. The camera gap runs from 165.67 to 194.33. -->
+    <g id="base">
+      <use href="#status"/>
+      <path d="M55.667 0H250.333V20a20 20 0 0 1-20 20H75.667a20 20 0 0 1-20-20Z"/>
+      <use href="#logo" x="77.667" y="20"/>
+      <use href="#lens" x="180" y="20"/>
+    </g>
+    <g id="starting">
+      <use href="#base"/>
+      <text class="word" x="129.667" y="25">Starting</text>
+      <use href="#live" x="202.333" y="20" fill="#a78bfa"/>
+      <use href="#stop" x="230.333" y="20"/>
+    </g>
+    <g id="working">
+      <use href="#base"/>
+      <text class="word" x="129.667" y="25">Working</text>
+      <use href="#live" x="202.333" y="20" fill="#a78bfa"/>
+      <use href="#stop" x="230.333" y="20"/>
+    </g>
+    <g id="your">
+      <use href="#base"/>
+      <text class="word" x="129.667" y="25">Your turn</text>
+      <use href="#live" x="202.333" y="20" fill="#fbbf24"/>
+      <use href="#stop" x="230.333" y="20"/>
+    </g>
+    <g id="ready">
+      <use href="#base"/>
+      <text class="word" x="129.667" y="25">Ready</text>
+      <circle cx="202.333" cy="20" r="3.8" fill="#8e86a8"/>
+      <use href="#stop" x="230.333" y="20"/>
+    </g>
+    <g id="done">
+      <use href="#base"/>
+      <text class="word" x="129.667" y="25">Done</text>
+      <use href="#live" x="202.333" y="20" fill="#4ade80"/>
+      <use href="#tick" x="230.333" y="20"/>
+    </g>
+    <g id="stopped">
+      <use href="#base"/>
+      <text class="word" x="129.667" y="25">Stopped</text>
+      <circle cx="202.333" cy="20" r="3.8" fill="#8e86a8"/>
+      <use href="#stop" x="230.333" y="20"/>
+    </g>
+    <g id="ended">
+      <use href="#base"/>
+      <text class="word" x="129.667" y="25">Ended</text>
+      <circle cx="202.333" cy="20" r="3.8" fill="#8e86a8"/>
+      <use href="#stop" x="230.333" y="20"/>
+    </g>
+    <g id="row">
+      <use href="#logo" x="22" y="20"/>
+      <text class="word" x="74" y="25">Working</text>
+      <use href="#live" x="118" y="20" fill="#a78bfa"/>
+      <use href="#stop" x="146" y="20"/>
+    </g>
+    <g id="plain">
+      <rect width="166" height="40" rx="20"/>
+      <use href="#row"/>
+    </g>
+    <g id="bubble">
+      <use href="#status"/>
+      <use href="#lens" x="180" y="20"/>
+      <circle cx="328" cy="64" r="26" fill="url(#glass)" stroke="#524363" stroke-width=".66"/>
+      <use href="#logo" x="328" y="64"/>
+    </g>
+    <g id="card" fill="#f4f1ff" font-size="13">
+      <rect x="16" y="51" width="328" height="265" rx="22" fill="#392658" opacity=".09"/>
+      <rect x="16" y="48" width="328" height="265" rx="22" fill="url(#glass)" stroke="#413554" stroke-width=".66"/>
+      <text x="32" y="73" class="caps">NOW</text>
+      <text x="32" y="95" font-size="14" font-weight="500">Sorting the list by date</text>
+      <path d="M32 111H328M32 196H328" stroke="#b79dfb" opacity=".2" stroke-width=".66"/>
+      <text x="32" y="133" class="caps">TASKS</text>
+      <g fill="#b79aff">
+        <circle cx="38" cy="146" r="1.7"/><circle cx="42" cy="150" r="1.7"/>
+        <circle cx="38" cy="154" r="1.7"/><circle cx="34" cy="150" r="1.7"/>
+      </g>
+      <text x="51" y="155">Sort the list</text>
+      <text x="328" y="155" fill="#a99fd0" font-size="11.5" text-anchor="end">12s</text>
+      <circle cx="38" cy="175" r="3" stroke="#7f76a0" fill="none"/>
+      <text x="51" y="180" fill="#c9c1e6">Find the newest draft</text>
+      <text x="32" y="219" fill="#c9c1e6" font-size="12.5">You: Show me the newest draft.</text>
+      <text x="32" y="241">Viola: I’ll check the dates.</text>
+      <rect x="32" y="259" width="296" height="40" rx="14" fill="#f43f5e" opacity=".14"/>
+      <text x="180" y="283" font-weight="600" font-size="11" fill="#fda4af" text-anchor="middle">End call</text>
+    </g>
+  </defs>
+</svg>
+<main>
+  <header><h1>Glide on your phone</h1><span>Takeover pill &nbsp; / &nbsp; 02</span></header>
+  <section>
+    <article>
+      <div class="pair">
+        <figure>
+          <figcaption>Previous <small>30 dp &nbsp; · &nbsp; 1×</small></figcaption>
+          <svg class="screen" width="360" height="90"><use href="#previous"/></svg>
+        </figure>
+        <figure>
+          <figcaption>New <small>40 dp &nbsp; · &nbsp; 1×</small></figcaption>
+          <svg class="screen" width="360" height="90"><use href="#working"/></svg>
+        </figure>
+      </div>
+      <figure class="detail">
+        <figcaption>Camera clearance <small>2×</small></figcaption>
+        <svg width="720" height="202" viewBox="0 0 360 101">
+          <use href="#working"/>
+          <path d="M77.667 45v16m52-16v16M180 45v16m50.333-16v16" stroke="#877498" fill="none" stroke-width=".5"/>
+          <g class="note">
+            <text x="77.667" y="72">30 dp mark</text><text x="129.667" y="72">15 sp type</text>
+            <text x="180" y="72">5 dp margin</text><text x="230.333" y="72">40 dp target</text>
+          </g>
+        </svg>
+      </figure>
+      <h2>States <small>1× &nbsp; · &nbsp; Fixed Stop position</small></h2>
+      <div class="pair states">
+        <svg class="screen" width="360" height="96"><title>Starting</title><use href="#starting"/></svg>
+        <svg class="screen" width="360" height="96"><title>Working</title><use href="#working"/></svg>
+        <svg class="screen" width="360" height="96"><title>Your turn</title><use href="#your"/></svg>
+        <svg class="screen" width="360" height="96"><title>Ready</title><use href="#ready"/></svg>
+        <svg class="screen" width="360" height="96"><title>Done</title><use href="#done"/></svg>
+        <svg class="screen" width="360" height="96"><title>Stopped</title><use href="#stopped"/></svg>
+        <svg class="screen" width="360" height="96"><title>Ended</title><use href="#ended"/></svg>
+        <svg class="screen" width="360" height="96"><title>Docked bubble</title><use href="#bubble"/></svg>
+      </div>
+      <div class="key"><span><b>40 dp</b> height</span><span><b>195 dp</b> around the lens</span><span><b>166 dp</b> while dragging</span><span><b>52 dp</b> bubble</span></div>
+    </article>
+    <figure>
+      <figcaption>Details open <small>360 × 800 dp &nbsp; · &nbsp; 1×</small></figcaption>
+      <svg class="screen phone" width="360" height="800" viewBox="0 0 360 800">
+        <use href="#working"/><use href="#card"/>
+        <rect x="123" y="787" width="114" height="4" rx="2" fill="#31293e"/>
+      </svg>
+    </figure>
+  </section>
+  <section class="cases">
+    <article class="pair">
+      <figure>
+        <figcaption>Left camera <small>1×</small></figcaption>
+        <svg class="screen" width="360" height="110">
+          <use href="#status"/>
+          <path d="M48 0H248.333V20a20 20 0 0 1-20 20H68a20 20 0 0 1-20-20Z"/>
+          <use href="#lens" x="68" y="20"/><use href="#row" x="82.333"/>
+        </svg>
+      </figure>
+      <figure>
+        <figcaption>Right camera <small>1×</small></figcaption>
+        <svg class="screen" width="360" height="110">
+          <use href="#status"/>
+          <path d="M101.667 0H302V20a20 20 0 0 1-20 20H121.667a20 20 0 0 1-20-20Z"/>
+          <use href="#row" x="101.667"/><use href="#lens" x="282" y="20"/>
+        </svg>
+      </figure>
+      <figure>
+        <figcaption>Wide notch <small>1×</small></figcaption>
+        <svg class="screen" width="360" height="110">
+          <use href="#status"/>
+          <path d="M106 0H254V16q0 16-16 16H122q-16 0-16-16Z"/>
+          <use href="#plain" x="97" y="37"/>
+        </svg>
+      </figure>
+      <figure>
+        <figcaption>No cutout <small>1×</small></figcaption>
+        <svg class="screen" width="360" height="110">
+          <use href="#status"/><use href="#plain" x="97" y="2"/>
+        </svg>
+      </figure>
+    </article>
+    <aside>
+      <h2>Dragging <small>1×</small></h2>
+      <svg class="screen" width="360" height="110">
+        <use href="#status"/><use href="#lens" x="180" y="20"/>
+        <use href="#plain" x="133" y="53"/>
+      </svg>
+      <p>Drag to either edge to dock. Tap the bubble to bring the bar back, or drop the bar on the camera to return it to the top.</p>
+    </aside>
+  </section>
+  <details>
+    <summary>Compare both full phones</summary>
+    <input type="checkbox" id="zoom"> <label for="zoom">Zoom to 2×</label>
+    <div class="full">
+      <figure>
+        <figcaption>Previous</figcaption>
+        <svg class="screen phone" width="360" height="800" viewBox="0 0 360 800">
+          <use href="#previous"/>
+          <rect x="123" y="787" width="114" height="4" rx="2" fill="#31293e"/>
+        </svg>
+      </figure>
+      <figure>
+        <figcaption>New</figcaption>
+        <svg class="screen phone" width="360" height="800" viewBox="0 0 360 800">
+          <use href="#working"/>
+          <rect x="123" y="787" width="114" height="4" rx="2" fill="#31293e"/>
+        </svg>
+      </figure>
+    </div>
+  </details>
+</main>
+</body>
+</html>

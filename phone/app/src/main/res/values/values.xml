@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#18191C</color>
+    <color name="icon">#1E1B2B</color>
+    <style name="Viola" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorAccent">#B2A3EE</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="Viola.Clear" parent="@android:style/Theme.Translucent.NoTitleBar" />
+    <string name="glide_about">Lets Viola see and use this screen for the tasks you give it, and only then. While Glide is on, a bar with a Stop button is at the top. It never works in payment, bank or settings apps and never types passwords.</string>
+    <!-- The scanner's own words for a camera it may not use or that is busy. -->
+    <string name="zxing_app_name">Viola</string>
+    <string name="zxing_msg_camera_framework_bug">Viola can\'t use the camera. Allow it in the phone\'s settings: Apps, Viola, Permissions, Camera. Or scan the code with the phone\'s own camera app.</string>
+</resources>
