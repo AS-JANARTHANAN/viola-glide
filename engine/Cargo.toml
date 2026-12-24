@@ -1,6 +1,6 @@
 [package]
 name = "viola-agent"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 edition = "2021"
 rust-version = "1.82"
 description = "A Windows computer-use agent that reads the UI tree before it looks at pixels."

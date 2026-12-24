@@ -25,5 +25,5 @@ body:
     attributes: {label: "Which AI? (the name only, never the key)", placeholder: "Gemini, free"}
   - type: input
     id: version
-    attributes: {label: "Viola, Windows and Android version", placeholder: "0.1.0-beta.1, Windows 11, Android 15"}
+    attributes: {label: "Viola, Windows and Android version", placeholder: "0.1.0-beta.2, Windows 11, Android 15"}
     validations: {required: true}

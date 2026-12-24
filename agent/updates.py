@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-VERSION = "0.1.0-beta.1"
+VERSION = "0.1.0-beta.2"
 REPO = "AS-JANARTHANAN/viola-glide"  # "owner/name" of the public repository
 _ASKED = re.compile(r"(?:please |viola |glide )*(?:(?:check|look) for (?:a )?(?:new |newer )?(?:viola|glide)(?:'s)? (?:updates?|versions?)|(?:check for updates?|new version) (?:for|of) (?:viola|glide)|"
                     r"update (?:viola|glide|yourself)|is there (?:a|an) (?:new version|newer version|update) (?:of|for) (?:viola|glide|you)|(?:which|what) version (?:are you|is this|of viola is this))", re.I)
