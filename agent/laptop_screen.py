@@ -3350,7 +3350,7 @@ class Session:
         if not text:
             return False
         self.said = (text, time.time())
-        if self.asking:
+        if self.asking and not self.asking.get("phone"):
             if re.fullmatch(r"(?:please )?(?:stop|cancel|no|don'?t|venam|vendam|வேணாம்|வேண்டாம்|நிறுத்து)(?: it| that)?[.!]?", text, re.I):
                 self._typed(text)
             else:
@@ -3361,15 +3361,18 @@ class Session:
 
     def _early(self, part: str) -> None:
         """The first part of a sentence that is still being spoken ("open Chrome and ..."): it can start already."""
-        if not self.asking and LINK:
+        if (not self.asking or self.asking.get("phone")) and LINK:
             LINK.send({"t": "typed", "session": self.sid, "text": part, "early": True})
 
     def ask_from_server(self, m: dict) -> None:
         """The server waits for the user's answer (a send or delete to approve, carry on after the user used the screen): Viola's
         bubble beside the button with the answers, and the shield chip while a step waits for the user's yes."""
         kind, ident = str(m.get("kind") or "action"), str(m.get("id") or "")
+        phone = m.get("device") == "phone"  # the phone's question, shown here as well: it holds up nothing on this PC
+        if phone and self.asking and not self.asking.get("phone"):
+            return
         reader, rect = self.reader, None
-        if reader:
+        if reader and not phone:
             if m.get("n"):
                 rect = reader.rects.get(int(m["n"]))
             if rect is None and reader.needs_yes and time.time() - reader.needs_yes[2] < 90:
@@ -3383,7 +3386,7 @@ class Session:
             what = str(m.get("label") or "").strip()
             text = m.get("text") or (f"Shall I press \u201c{what[:60]}\u201d?" if what else "Shall I do this?")
             self.indicator.chip("check", "உங்கள் சரிக்காகக் காத்திருக்கிறேன்" if self.tamil else "Waiting for your yes")
-        self.asking = {"id": ident, "kind": kind, "chip": kind != "continue", "more": bool(m.get("more"))}
+        self.asking = {"id": ident, "kind": kind, "chip": kind != "continue", "more": bool(m.get("more")), "phone": phone}
         self.indicator.ask_him(ident, text, choices, rect=rect)
 
     def unask_from_server(self, ident: str) -> None:

@@ -12,12 +12,17 @@ Only the newest release gets fixes.
 - **Passwords, codes, cards:** it doesn't type them. Password fields are left out before anything leaves your PC.
 - **Payments:** it doesn't pay or transfer money. On the phone it can place a cash-on-delivery order, only after you approve that very order.
 - **Private windows:** bank pages, password managers and private browser windows are hidden from it.
-- **Silent risky steps:** it asks before it sends, deletes, posts or installs. A spoken "yes" is not taken.
+- **Silent risky steps:** it asks before it presses a button that sends, deletes, posts, installs or orders, on the PC and on the phone. You press the
+  answer: a spoken "yes" is not taken, and without an answer nothing is pressed. The phone app checks this itself, whatever the AI or the PC wants. A yes on
+  the phone counts once, for that button on that screen. On the PC you can also allow a button for one chat or always.
 - **Dangerous commands:** in a terminal you allowed, it still refuses command lines that wipe a drive, delete whole folders, switch off a protection of
   Windows or run a program straight from the internet. You can type those yourself.
 - **Tricky links:** it opens only ordinary web links, and none that hide where they go.
 - **One app only:** after "stay in Blender" it neither reads nor touches anything else.
 - **Old screens:** a step planned for a screen that has changed since is dropped.
+
+Glide goes by what an app calls its buttons: the name, the description, the name in the app's code and the words round them. On a screen that is only a drawing
+it knows no more than what the AI says is there.
 
 These checks lower the risk; they can't remove it. Text on a web page or in a mail may try to mislead an AI. Don't leave Glide alone with
 accounts that matter, and use it only on devices and accounts that are yours.

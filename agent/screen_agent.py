@@ -9,9 +9,10 @@ Phone, flow per task (one at a time; urgent first, then oldest; everything else 
 2. Optional deep link first (e.g. a Flipkart search URL): skips several taps, the biggest speed win.
 3. Loop: the phone sends the screen as numbered lines -> a fast Groq model picks ONE action (JSON) -> the phone does
    it -> new screen. When the screen has almost no readable text, a screenshot goes to Gemini vision instead.
-4. Orders: the model must stop at "confirm_order" with item, price, address and COD. Viola asks the user in chat; only
-   user approval (approve_screen_order) lets the phone tap the order button. The phone itself also refuses payment
-   choices other than COD, order buttons without approval, and OTP/password fields (ViolaScreenService.kt).
+4. What sends, posts, deletes, installs or orders: the phone app refuses it, words the question itself and makes a number for it. The
+   question stands on the phone (and in the takeover bar here); a pressed Yes sends the same step again with that number, which the
+   phone takes once, for the same button on the same screen (_Phone.send, Risk.kt). It also refuses payment choices other than COD
+   and OTP/password fields.
 5. The phone switches the service off at the end, so UPI apps work normally again.
 
 Free tier budget: each step is ~1.5-2.5K tokens; Groq allows 8K tokens/minute per model, so steps rotate over three
@@ -49,6 +50,7 @@ import oai_tools
 import phone_quick
 import outside
 import paths
+import risk
 import screen_link
 import screen_local
 import screen_plan
@@ -71,6 +73,8 @@ DIRECT = re.compile(r"^\s*(please\s+)?(scroll|tap|click|touch|press|open|select|
 # pressing these again right away is what people do: the next page, one more, a digit
 AGAIN = re.compile(r"\b(?:next|previous|prev|more|again|twice|times|add|new|plus|minus|increase|decrease|zoom|in|out|up|down|left|right|forward|back|undo|redo|ok|yes|"
                    r"continue|skip|retry|refresh|\d+)\b|^\W*[+\-<>\d]", re.I)
+OLD_PHONE = ("The Viola app on your phone is too old to ask you before \u201c{}\u201d, so I didn't press it. Update the app: Viola on this PC, Connect a phone. "
+             "Or press it yourself.")
 ORDER_BUTTON = re.compile(r"place (your )?order|confirm (the )?order|buy now|complete (the )?order|order now", re.I)
 
 
@@ -95,7 +99,6 @@ class Job:
     allow: str = field(compare=False, default="")  # what "for this chat" and "always" would remember ("" = only a plain yes)
     ask_id: str = field(compare=False, default="")  # the question shown in the bubble on the laptop (its answer must match)
     heard: bool = field(compare=False, default=False)  # it came through the microphone, which hears the whole room
-    order_ok: bool = field(compare=False, default=False)  # approval covers remaining checkout buttons for this task only
     stop: bool = field(compare=False, default=False)
     drop: bool = field(compare=False, default=False)  # "stop": this task ends now, the takeover stays on
     call_over: bool = field(compare=False, default=False)  # the call it came from has ended
@@ -548,6 +551,35 @@ def phone_answer(goal: str) -> bool:
     return on
 
 
+def phone_pressed(ident: str, yes: bool) -> bool:
+    """Yes or No was pressed for the phone's question: on the phone's card or in the bar on this PC. False when that question is over."""
+    job = _now["phone"]
+    if not job or not ident or job.ask_id != ident or job.approved.is_set():
+        return False
+    job.approval = bool(yes)
+    job.approved.set()
+    return True
+
+
+_NEIN = r"(?:stop|cancel|no|nope|don'?t|leave|vend?aa?m|illa|niruthu|வேணாம்|வேண்டாம்|நிறுத்து|இல்லை)"
+_OVER = re.compile(rf"(?:please |glide |viola )*{_NEIN}(?:[ ,.!]+(?:{_NEIN}|it|that|this|send|press|delete|post|please))*", re.I)
+
+
+def phone_asks(said: str, spoken: bool) -> str | None:
+    """Something was said or typed on the phone while its question is open: what to say to that, None when none is open or it is a new
+    task. Words can say no; a yes has to be pressed, because the microphone hears everybody."""
+    job = _now["phone"]
+    if not job or job.waiting_kind not in ("action", "order"):
+        return None
+    if _OVER.fullmatch(said.strip(" .!,")):
+        phone_pressed(job.ask_id, False)
+        return "I didn't press it."
+    if spoken or _YES.match(said) or _YES_MORE.match(said):
+        return "Please press Yes or No. I don't take a spoken yes." if spoken else "Please press Yes or No."
+    phone_pressed(job.ask_id, False)  # another task instead of an answer
+    return None
+
+
 def phone_busy() -> bool:
     """Is a task running or waiting on the phone?"""
     return bool(_now["phone"]) or not _qs["phone"].empty()
@@ -600,8 +632,8 @@ def live_laptop(thread: str | None = None) -> bool:
 
 
 def _asking() -> Job | None:
-    """Find a task waiting for approval."""
-    return next((j for j in _now.values() if j and j.waiting_order), None)
+    """The task that waits for an answer: this PC's before the phone's, which has its own buttons for it."""
+    return next((j for j in (_now["laptop"], _now["phone"]) if j and j.waiting_order), None)
 
 
 # Live laptop screen text for chat messages and voice calls
@@ -679,6 +711,8 @@ def approve_screen_order(approved: bool, code: str = "") -> str:
     job = _asking()
     if not job:
         return "No order is waiting for the answer."
+    if job.device == "phone" and job.waiting_kind != "continue":
+        return "Not done: that question is answered with a press on Yes or No."
     if (approved and job.device == "laptop" and job.waiting_kind == "action" and not wa_tools.laptop_free()
             and not tools.check_code(code)):
         ok, why = wa_tools.verify_fingerprint(f"Laptop: {job.confirm_label or job.goal}"[:90]) if not code else (False, "")
@@ -755,6 +789,7 @@ class _Phone:
         self.latest: dict = {}
         self.changed = threading.Event()
         self.path = None
+        self.where = device
         if sync_paths.for_laptop() if device == "laptop" else sync_paths.enabled():
             self.path = sync_paths.Screen(sync_paths.endpoint(hub=True), device, session, self._state)
             return
@@ -790,8 +825,69 @@ class _Phone:
     def send(self, action: dict, timeout: float = STEP_TIMEOUT) -> dict | None:
         if no := stay.refuse(action):
             return {**(self.latest or {}), "error": no}
+        before = self.latest or {}
+        if not before.get("asks") and (what := risk.old_phone(action, str(before.get("screen") or ""), str(before.get("pkg") or ""))):
+            raise Declined(OLD_PHONE.format(what[:60]))
         got = self._send(action, timeout)
+        if got and got.get("needs_yes"):
+            got = self._asked(action, before, got, timeout)
         stay.seen(str((got or {}).get("pkg") or ""))
+        return got
+
+    def _asked(self, action: dict, before: dict, got: dict, timeout: float) -> dict | None:
+        """The phone refused this step until the user says yes: ask, and only after a pressed Yes send the very same step again with the
+        phone's number for that question. The phone checks once more that it is the same button on the same screen."""
+        need, job = got["needs_yes"], _now[self.where]
+        ident, name = str(need.get("id") or ""), str(need.get("label") or "")[:80]
+        if job is None or not ident:
+            raise Declined(f"Not done: \u201c{name}\u201d needs your yes.")
+        seq = got.get("user_seq") or 0
+        job.approval = None
+        job.approved.clear()
+        job.ask_id, job.confirm_label = ident, name
+        job.waiting_kind, job.waiting_order = "order" if need.get("kind") == "order" else "action", name or "this"
+        if job.stop:
+            job.approved.set()
+        text = str(need.get("text") or f"Shall I press \u201c{name}\u201d?")
+        live = _live
+        if live is not None and LINK:  # Glide is on this PC as well: the same question in its bar
+            LINK.send({"t": "ask", "session": getattr(live.lap, "session", ""), "id": ident, "kind": job.waiting_kind, "label": name, "device": "phone",
+                       "text": "On your phone: " + text[:280]})
+        _board()
+        _tell(job, f"Waiting for your Yes or No on the phone. {text}", "order_check")
+        until, gone = time.time() + APPROVAL_WAIT, False
+        try:
+            state = self._send({"action": "read", "ask": ident, "note": "Paused: waiting for you"}, timeout)
+            last = time.time()
+            while not job.approved.wait(0.5) and time.time() < until:
+                if (self.latest or {}).get("state") == "ended" or ((self.latest or {}).get("user_seq") or 0) > seq:
+                    gone = True
+                    break
+                if time.time() - last > KEEPALIVE / 3:
+                    state, last = self._send({"action": "read", "ask": ident, "note": "Paused: waiting for you"}, timeout), time.time()
+                    if state and state.get("asks") and not state.get("asking") and not job.approved.is_set():
+                        gone = True  # the phone shows another screen now, so the question no longer fits
+                        break
+            yes = job.approval is True and not job.stop and not gone
+        finally:
+            job.waiting_order, job.waiting_kind, job.ask_id = "", "", ""
+            if live is not None and LINK:
+                LINK.send({"t": "unask", "id": ident})
+            _board()
+        if job.stop:
+            raise Declined("Stopped as asked.")
+        if not yes:
+            why = ("the screen changed before you answered" if gone else "you said no" if job.approval is False else "nobody answered in 5 minutes")
+            if (self.latest or {}).get("state") != "ended":
+                self._send({"action": "read"}, timeout)  # takes the question off the phone
+            raise Declined(f"Not done: {why}, so I didn't press \u201c{name}\u201d.")
+        now = self._send({"action": "read"}, timeout) or {}
+        again = _same_step(action, str(before.get("screen") or ""), str(now.get("screen") or ""))
+        if again is None:
+            return {**now, "error": f"The screen changed after the user's yes, so \u201c{name}\u201d was not pressed."}
+        got = self._send({**again, "approved": ident}, timeout)
+        if got and got.get("needs_yes"):
+            got = {**got, "error": f"The screen changed after the user's yes, so \u201c{name}\u201d was not pressed."}
         return got
 
     def _send(self, action: dict, timeout: float) -> dict | None:
@@ -819,6 +915,26 @@ class _Phone:
             self.watch.unsubscribe()
         except Exception:  # noqa: BLE001
             pass
+
+
+class Declined(RuntimeError):
+    """The user didn't say yes to something final. The task ends with these words; nothing was pressed."""
+
+
+def _same_step(action: dict, before: str, now: str) -> dict | None:
+    """The same step on the screen of this moment, where the numbers may have moved. None when its button isn't there any more, or twice."""
+    out = dict(action)
+    for key in ("n", "to") if action.get("action") == "drag" else ("n",):
+        if action.get(key) is None:
+            continue
+        name = _label(before, action[key])
+        if name and _label(now, action[key]) == name:
+            continue
+        found = [ln.split(" ", 1)[0] for ln in now.splitlines() if name and ln.split(" ", 1)[-1].strip() == name and ln[:1].isdigit()]
+        if len(found) != 1:
+            return None
+        out[key] = int(found[0])
+    return out
 
 
 # --- The loop -----------------------------------------------------------------------------------------------
@@ -1550,6 +1666,8 @@ def _unask_bar(job: Job) -> None:
 def _bar_answer(m: dict) -> None:
     """An answer pressed in the bubble on the laptop (a real click: the engine takes no injected ones). Only for the
     question that is open now, with the same rules as a typed or spoken answer (approve_screen_order)."""
+    if phone_pressed(str(m.get("id") or ""), bool(m.get("yes"))):
+        return
     job = _asking()
     if not job or job.device != "laptop" or not job.ask_id or m.get("id") != job.ask_id:
         LINK.send({"t": "unask", "id": str(m.get("id") or "")})  # an old question: it just goes away
@@ -2302,7 +2420,15 @@ def _run_phone(job: Job) -> None:
 
 
 def _steps(job: Job, phone: _Phone, state: dict) -> str:
-    """Steps toward one goal. The caller ends the phone session (a voice session holds it for the next ask)."""
+    """Steps toward one goal. A no to something final ends it there."""
+    try:
+        return _walk(job, phone, state)
+    except Declined as e:
+        return str(e)
+
+
+def _walk(job: Job, phone: _Phone, state: dict) -> str:
+    """The steps themselves. The caller ends the phone session (a voice session holds it for the next ask)."""
     if True:
         past: list[str] = []
         if job.start_url:  # the phone opened it while starting (see _start_phone)
@@ -2387,12 +2513,12 @@ def _steps(job: Job, phone: _Phone, state: dict) -> str:
                 many = [a for a in (act.get("actions") or []) if isinstance(a, dict) and a.get("action")]
                 finish, steps = "", [a for a in many if a["action"] not in ("done", "wait")]
                 if len(many) > 1 and many[-1]["action"] == "done" and steps and (job.heard or len(job.goal.split()) <= 12) \
-                        and not job.order_ok and len(steps) <= 3 and all(a["action"] in (*BATCHABLE, "drag") for a in steps):
+                        and len(steps) <= 3 and all(a["action"] in (*BATCHABLE, "drag") for a in steps):
                     act, pending = steps[0], steps[1:]  # one short command: done when its steps worked, without asking again
                     finish = str(many[-1].get("summary") or "").strip(" -") or "Done."
                 elif many:  # a list only when every step in it can be checked against the screen
                     act = many[0]
-                    if PHONE_BATCH > 1 and not job.order_ok and all(a.get("action") in BATCHABLE for a in many):
+                    if PHONE_BATCH > 1 and all(a.get("action") in BATCHABLE for a in many):
                         pending = many[1:PHONE_BATCH]
             if job.stop:  # pressed while the model was thinking: what it decided is not done any more
                 return "Stopped as asked."
@@ -2416,44 +2542,20 @@ def _steps(job: Job, phone: _Phone, state: dict) -> str:
                     past.append("look -> FAILED no picture; go on by the numbers")
                     state = got or state
                 continue
-            if kind == "confirm_order" and job.order_ok:
-                kind, act = "tap", {"action": "tap", "n": act.get("n")}
-            if kind == "confirm_order":
+            if kind in ("confirm_order", "confirm"):
                 cod = next((ln for ln in (state.get("screen") or "").splitlines()
-                            if ln[:1].isdigit() and re.search(r"cash on delivery|pay on delivery", ln, re.I)), None)
-                if cod and "[on]" not in cod:  # select COD before asking for approval of the final state
-                    state = phone.send({"action": "tap", "n": int(cod.split(" ", 1)[0])}) or state
+                            if ln[:1].isdigit() and re.search(r"cash on delivery|pay on delivery", ln, re.I)), None) if kind == "confirm_order" else None
+                if cod and "[on]" not in cod:  # before the question, so that the user sees the final state
+                    name = _label(state.get("screen") or "", act.get("n"))
+                    state = phone.send({"action": "tap", "n": int(cod.split(" ", 1)[0]), "note": "Cash on Delivery"}) or state
                     past.append(f"tap {cod.split(' ', 1)[0]} (Cash on Delivery)")
-                summary = act.get("summary") or "(no details)"
-                seen = [ln.split("] ", 1)[-1] for ln in (state.get("screen") or "").splitlines()
-                        if re.search(r"₹|rs\.?\s?\d|total|deliver|address|cash on delivery|pay on delivery", ln, re.I)][:10]
-                if job.doc_id:  # a yes/no left from an earlier question must not count for this one
-                    _clear_answer(job)
-                job.approval = None
-                job.approved.clear()
-                job.waiting_order = summary
-                job.waiting_kind = "order"
-                _tell(job, f"ORDER CHECK, needs user approval before anything is placed. Summary: {summary}. "
-                      f"What the checkout screen actually shows: {' | '.join(seen) or '(nothing readable)'}. "
-                      "Ask: May I place this Cash on Delivery order?", "order_check")
-                waited = 0.0
-                while not job.approved.wait(KEEPALIVE) and waited < APPROVAL_WAIT:
-                    waited += KEEPALIVE
-                    state = phone.send({"action": "read"}) or state  # keeps the phone's task alive
-                job.waiting_order = ""
-                if job.stop or job.approval is not True:
-                    return "Order not placed" + (" (no answer in 5 minutes)." if job.approval is None else ".")
-                state = phone.send({"action": "read"}) or state  # numbers may have changed during approval
-                button = next((int(ln.split(" ", 1)[0]) for ln in (state.get("screen") or "").splitlines()
-                               if ln[:1].isdigit() and ORDER_BUTTON.search(ln)), None)
-                if button is None:
-                    return "Approved, but I couldn't find the order button on the screen, so nothing was placed."
-                job.order_ok = True
-                state = phone.send({"action": "tap", "n": button, "approved_order": True}) or state
-                past.append(f"tap {button} (approved order)")
-                if state.get("error"):
-                    return f"The order tap was refused: {state.get('error')}. Nothing was placed."
-                continue
+                    act = {**act, "n": next((int(ln.split(" ", 1)[0]) for ln in (state.get("screen") or "").splitlines() if name and ln[:1].isdigit() and ln.split(" ", 1)[1].strip() == name), None)}
+                if not _label(state.get("screen") or "", act.get("n")):
+                    act["n"] = next((int(ln.split(" ", 1)[0]) for ln in (state.get("screen") or "").splitlines() if ln[:1].isdigit() and ORDER_BUTTON.search(ln)), None)
+                if act["n"] is None:
+                    past.append(f"{kind} -> FAILED that button isn't on this screen")
+                    continue
+                kind, act = "tap", {"action": "tap", "n": act["n"], "confirm": True}  # the phone asks, whatever the button is called
             if kind not in ("tap", "type", "undo", "redo", "scroll", "back", "open_url", "open_app", "wait", "drag", "set", "paint"):
                 past.append(f"invalid action {act}")
                 continue
@@ -2463,13 +2565,11 @@ def _steps(job: Job, phone: _Phone, state: dict) -> str:
                 print(f"[phone] step {step + 1}: type | no text box on the screen, not sent", flush=True)
                 past.append(f"type {act.get('text', '')} -> FAILED {NO_FIELD}".strip())
                 continue
-            cmd = {k: act[k] for k in ("action", "n", "to", "text", "how", "old", "submit", "dir", "amount", "url", "app", "x", "y", "x2", "y2", "hold", "label") if k in act}
+            cmd = {k: act[k] for k in ("action", "n", "to", "text", "how", "old", "submit", "dir", "amount", "url", "app", "x", "y", "x2", "y2", "hold", "label", "confirm") if k in act}
             if kind in ("tap", "drag", "paint") and act.get("n") is None and state.get("looked"):
                 cmd["seen"] = True  # the position was read off a picture of this very screen
             cmd["note"] = _step_label(act, state or {})  # tiny, shown on the floating panel / laptop bar
             _progress(job, cmd["note"])
-            if kind == "tap" and job.order_ok:
-                cmd["approved_order"] = True  # the phone still allows it only on order buttons, and never payments
             looked = state.get("screen") or ""
             place = icons.at(state.get("screen") or "", act) if kind == "tap" and state.get("looked") else None
             before = (str(state.get("pkg") or ""), words, place, state.get("screen") or "") if place else None

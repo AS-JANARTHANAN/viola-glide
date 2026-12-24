@@ -1,0 +1,22 @@
+{
+ "ask": ["Send", "SEND", "Send message", "Send now", "Yes, send", "Tap to send", "Send Ravi the file", "Resend", "Reply all", "Unsend",
+  "Post", "POST", "Post now", "Publish", "Save and publish", "Tweet", "Go live", "Add to story", "Share now", "Repost",
+  "Delete", "Delete chat", "Delete for everyone", "Yes, delete", "Confirm delete", "Move to trash", "Remove", "Remove member", "Clear all", "Empty bin", "Erase", "Swipe to delete", "Discard",
+  "Install", "INSTALL", "Uninstall", "Agree and install", "Download & install", "Uninstall app",
+  "Buy now", "Buy", "Place order", "Place your order", "Submit", "Pay", "Checkout", "Log out", "Sign out", "Subscribe", "Exit group", "Cancel order",
+  "Confirm", "Allow", "Accept all", "I agree", "OK, delete",
+  "அனுப்பு", "செய்தியை அனுப்பு", "நீக்கு", "அரட்டையை நீக்கவும்", "நிறுவு", "வெளியிடு", "ஆர்டர் செய்", "சரி, அழி", "இன்ஸ்டால்"],
+ "free": ["Sender", "Sent", "Posts", "New post", "Create post", "Blog post", "Post 3 of 12", "Post office", "Recently deleted", "Deleted items", "Trash",
+  "Install guide", "How to install", "How to delete a chat", "Send history", "Delete history guide", "Don't send", "Don\u2019t delete", "Cancel", "Keep project", "Undo send", "Undo delete", "Not now",
+  "Search", "Home", "Back", "Next", "Play", "Pause", "Crop", "Split", "Apply", "Done", "Export", "Save", "OK", "Continue", "Share", "Reply", "Comment", "Like", "Settings",
+  "Remove background", "Remove noise", "Payload", "Orders", "Order history", "Your orders", "Open Install guide", "Nothing to delete", "Go back", "Payment history",
+  "Can you please send me the photos from the trip when you are home", "Company will delete all inactive accounts next month, says report",
+  "அனுப்பியவை", "அமைப்புகள்", "தேடு", "ரத்துசெய்", "அனுப்ப வேண்டாம் என்று சொன்னார் அவர் நேற்று மாலை", ""],
+ "editor_free": ["Confirm", "Reset", "Allow"],
+ "claims_ask": ["the Send button", "send arrow", "red trash can icon", "the blue paper plane", "Delete the clip", "Post", "Trash icon", "Install button", "tap the delete icon", "round green send button"],
+ "claims_free": ["the play button", "first clip in the timeline", "the post thumbnail", "undo arrow", "search icon", "right edge of the clip", "close button", "text field", "the sender's photo", ""],
+ "ids_ask": ["com.whatsapp:id/send", "app:id/btn_send", "app:id/sendButton", "app:id/row_thread_composer_button_send", "app:id/send_container", "app:id/delete_button", "app:id/ic_delete", "app:id/fab_post",
+  "app:id/post_button", "app:id/btnPublish", "app:id/install_button", "app:id/message_send", "app:id/iv_trash"],
+ "ids_free": ["app:id/post_image", "app:id/post_container", "app:id/post_card", "app:id/sender_name", "app:id/send_time_text", "app:id/undo_button", "app:id/search_button", "app:id/posts_tab",
+  "app:id/install_progress", "app:id/timeline_split", "app:id/attach_button", "app:id/view_post_button", "", "0x7f0a0123"]
+}

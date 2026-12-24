@@ -400,6 +400,8 @@ def _on_phone(v, cmd: dict, heard: bool = False) -> dict:
     goal = " ".join(str(cmd.get("goal") or "").split())[:2000]
     if not goal:
         return {"error": "Say what to do."}
+    if (waits := v.screen_agent.phone_asks(goal, heard)) is not None:
+        return {"thread": v.known(cmd.get("thread")) or "", "text": waits}
     thread = v.known(cmd.get("thread")) or v.HISTORY.begin(goal, "glide")
     v.HISTORY.add(thread, "sir", goal, device="phone")
     if refused := v.phone_task(thread, goal, heard):
@@ -533,6 +535,8 @@ def _heard(v, cmd: dict) -> dict:
         words = m[1].strip(" .!?,\"'")
         rest = re.sub(r"(?:\s+and)?\s*$", "", said[:m.start()]).strip(" ,.") or "play"
         return {"said": said, "until": words, **_on_phone(v, {"goal": rest, "thread": cmd.get("thread")}, heard=True)}
+    if (waits := v.screen_agent.phone_asks(said, True)) is not None:
+        return {"said": said, "text": waits}
     if v.screen_agent.phone_answer(said):
         return {"said": said, "text": ""}
     if _STOP.fullmatch(said.strip(" .!")) and v.screen_agent.phone_busy():  # else it means the video that plays
@@ -547,6 +551,7 @@ def _stop(v, cmd: dict) -> dict:
 PHONE_OPS = {
     "hello": _summary, "status": _summary, "threads": lambda v, c: v.threads(c), "messages": lambda v, c: v.messages(c),
     "say": lambda v, c: v.say({"text": c.get("text"), "thread": c.get("thread"), "source": "phone"}),
+    "answer": lambda v, c: {} if v.screen_agent.phone_pressed(str(c.get("id") or ""), c.get("yes") is True) else {"error": "That question is over. Nothing was pressed."},
     "glide": _on_phone, "heard": _heard, "stop": _stop, "remove": lambda v, c: v.remove(c),
 }
 

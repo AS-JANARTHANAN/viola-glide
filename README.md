@@ -34,7 +34,7 @@ For the phone, install `Viola-phone.apk` from the same page, then press **Connec
 - **Listens and types.** Talk while the bar says *Listening*, or touch the bar and type. English and Tamil.
 - **PC and phone together.** They talk directly over your own Wi-Fi, encrypted.
 - **Simple commands need no AI.** "Scroll down", "stop" or "open Chrome" run at once.
-- **You stay in charge.** It asks before it sends, deletes, posts or installs. **Esc twice** stops everything.
+- **You stay in charge.** It asks before it presses a button that sends, deletes, posts or installs, on the PC and on the phone. **Esc twice** stops everything.
 
 ## Which AI it uses
 

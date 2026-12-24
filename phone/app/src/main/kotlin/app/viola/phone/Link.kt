@@ -126,7 +126,7 @@ object Link {
     /** Who this phone is, and whether Viola may use its screen. Sent on joining and whenever that changes. */
     fun hello() {
         val name = (if (Build.MODEL.startsWith(Build.MANUFACTURER, true)) Build.MODEL else "${Build.MANUFACTURER} ${Build.MODEL}").replaceFirstChar { it.uppercase() }
-        ask("hello", "name" to name, "control" to (GlideService.instance != null)) { about = it; tell() }
+        ask("hello", "name" to name, "control" to (GlideService.instance != null), "asks" to 1) { about = it; tell() }
     }
 
     // --- Everything below runs on `work` ---------------------------------------------------------------------------

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **The phone asks first, in the app itself.** A button that sends, posts, deletes, installs or orders is refused until you press **Yes** on the phone (or in the bar
+  on the PC). The yes counts once, for that button on that screen, for about five minutes. No answer, no press.
+- Orders on the phone are confirmed the same way, with the lines of the bill that stand on the screen.
+- Update both: with an older phone app or an older Viola on the PC, such buttons aren't pressed at all, and Glide says which one to update.
+
 ## 0.1.0-beta.1
 
 The first public version.

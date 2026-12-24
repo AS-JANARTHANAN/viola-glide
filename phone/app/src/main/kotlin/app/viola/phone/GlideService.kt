@@ -46,7 +46,8 @@ import java.util.concurrent.Executors
  * What holds whatever the model asks:
  * - A payment, bank or settings app in front ends the task at once.
  * - Payment choices (UPI, card, net banking, wallet, "Pay now") are refused; only Cash on Delivery may be chosen.
- * - "Place order" and "Buy now" need approved_order, which the PC sets only after the user's yes for that order.
+ * - What sends, posts, deletes, installs or orders is refused until the user has pressed Yes for exactly that button (Risk.kt). The phone
+ *   puts the question into words itself and makes the number that the yes comes back with; it counts once, on the same screen.
  * - Password, OTP, PIN and card fields are never typed into.
  * - The pill with its Stop button shows the whole time. A task ends by itself after 90 s without an instruction, or 10 min.
  */
@@ -161,6 +162,7 @@ class GlideService : AccessibilityService() {
     /** A task begins: show the pill (or go on in the one that is there), open its first link, and send the screen. */
     private fun begin(id: String, msg: JSONObject) {
         val sid = msg.optString("session")
+        forget()
         val front = root()?.packageName?.toString() ?: ""
         val why = when {
             getSystemService(KeyguardManager::class.java).isKeyguardLocked || !getSystemService(android.os.PowerManager::class.java).isInteractive ->
@@ -193,6 +195,7 @@ class GlideService : AccessibilityService() {
         val sid = session
         if (sid.isEmpty()) return
         session = ""
+        forget()
         Link.send("state", mapOf("channel" to "screen", "device" to "phone:screen", "cmd_id" to lastCmd, "session" to sid, "state" to "ended", "reason" to reason))
         main.post {
             main.removeCallbacks(idle); main.removeCallbacks(cap)
@@ -299,6 +302,7 @@ class GlideService : AccessibilityService() {
             if (n.isClickable && n.isEnabled && n.isVisibleToUser && called(n).trim().lowercase().removeSuffix(" video") in names) found += n
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
         }
+        if (word != "stop" && found.any { risk(it) != null }) return false  // the PC asks first
         lastAct = System.currentTimeMillis()
         val sounds = getSystemService(android.media.AudioManager::class.java)
         val done = found.size == 1 && found[0].performAction(AccessibilityNodeInfo.ACTION_CLICK) || word == "stop" && sounds.isMusicActive && run {
@@ -331,6 +335,55 @@ class GlideService : AccessibilityService() {
             if (session.isEmpty()) setMood("idle")
             say(said); flash("Tap me")
         }
+    }
+
+    // The question on the card, with its own two buttons. Only a press on one of them, here or on the PC, is an answer.
+    private var askBox: LinearLayout? = null
+    private var askLine: TextView? = null
+    @Volatile private var askId = ""
+
+    /** Shows the question with this number while it is open; "" takes it away. */
+    private fun question(id: String) {
+        val open = if (ticket.open(id, now())) id else ""
+        if (open == askId) return
+        askId = open; val text = ticket.question
+        main.post {
+            askBox?.visibility = if (open.isEmpty()) View.GONE else View.VISIBLE
+            if (open.isEmpty()) { if (mood == "waiting" && session.isNotEmpty()) setMood("thinking"); return@post foldAfter() }
+            askLine?.text = text
+            setMood("waiting")
+            if (docked) undock()
+            if (collapsed && panel != null && !closing) { askOpened = true; toggle() } else placeCard()
+        }
+    }
+
+    /** The card goes again when only the question had opened it. */
+    private fun foldAfter() { if (askOpened && !collapsed && !closing && field?.hasFocus() != true) toggle(); askOpened = false }
+    private var askOpened = false
+
+    private fun askView(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; visibility = View.GONE
+        setPadding(0, dp(10), 0, dp(2))
+        askLine = label("", 14.5f, ON_GLASS, 9, bold = true); addView(askLine)
+        addView(LinearLayout(context).apply {
+            setPadding(0, dp(10), 0, 0)
+            for ((word, yes) in listOf("No" to false, "Yes" to true)) addView(label(word, 14.5f, if (yes) "#20152F" else ON_GLASS, 1, bold = true).apply {
+                gravity = Gravity.CENTER; contentDescription = word
+                background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.parseColor(if (yes) "#D4BEFF" else "#33FFFFFF")) }
+                filterTouchesWhenObscured = true  // not while another app lies over it
+                press { answer(yes) }
+            }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { if (yes) marginStart = dp(10) })
+        })
+        askBox = this
+    }
+
+    private fun answer(yes: Boolean) {
+        val id = askId
+        if (id.isEmpty()) return
+        askBox?.visibility = View.GONE; askId = ""
+        if (!yes) ticket.clear()
+        setMood("thinking"); foldAfter()
+        Link.ask("answer", "id" to id, "yes" to yes) { got -> got.optString("error").takeIf { it.isNotEmpty() }?.let { say(it) } }
     }
 
     private fun say(text: String) {
@@ -423,6 +476,7 @@ class GlideService : AccessibilityService() {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) lastWindow = lastChange
         }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return
+        if (event.eventType in MOVED && pkg != packageName && pkg != "com.android.systemui" && !keyboard(pkg) && ticket.any(now()) && now() - ticket.since > 1200) forget()  // another screen than the one he was asked about
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && blocked(pkg)) {
             endTask("Stopped: ${label(pkg)} opened. I never work inside payment, bank or settings apps.")
             return
@@ -447,7 +501,7 @@ class GlideService : AccessibilityService() {
         if (busy || session.isEmpty() || quietSince == 0L) return
         val now = System.currentTimeMillis()
         if (now - lastUserReport < 4000) return
-        if (pkg == packageName || pkg == "com.android.systemui" || pkg.contains("inputmethod") || pkg.contains("honeyboard")) return
+        if (pkg == packageName || pkg == "com.android.systemui" || keyboard(pkg)) return
         val what = when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED ->
                 "tapped \"${(event.text?.joinToString(" ") ?: "").take(40).ifBlank { "something" }}\""
@@ -474,19 +528,21 @@ class GlideService : AccessibilityService() {
         if (session.isEmpty() || id != lastCmd || c["session"] != session) return
         busy = true
         val acting = c["action"] !in listOf("read", "wait")
+        if (acting && c["approved"] == null) ticket.clear()
+        question(c["ask"] as? String ?: "")
         if (acting) setMood("working")
         (c["note"] as? String)?.takeIf { it.isNotBlank() }?.let { setStep(it) }
         lastAct = System.currentTimeMillis()
         val error: String? = try {
             when (c["action"] as? String) {
                 "read" -> null
-                "tap" -> if (c["n"] == null && c["x"] != null) tapAt(c) else tap((c["n"] as? Number)?.toInt() ?: 0, c["approved_order"] == true)
+                "tap" -> if (c["n"] == null && c["x"] != null) tapAt(c) else tap((c["n"] as? Number)?.toInt() ?: 0, c)
                 "type" -> type((c["n"] as? Number)?.toInt() ?: 0, c["text"] as? String ?: "", c["how"] as? String ?: "", c["old"] as? String ?: "", c["submit"] == true)
                 "undo" -> step(back = true)
                 "redo" -> step(back = false)
                 "scroll" -> if (c["dir"] in listOf("left", "right")) sideways(c["dir"] == "right", (c["n"] as? Number)?.toInt() ?: 0) else swipe(c["dir"] as? String ?: "down", c["amount"] as? String ?: "")
-                "drag" -> if (c["n"] == null && c["x"] != null) dragAt(c) else drag((c["n"] as? Number)?.toInt() ?: 0, (c["to"] as? Number)?.toInt() ?: 0)
-                "set" -> slide((c["n"] as? Number)?.toInt() ?: 0, (c["to"] as? Number)?.toFloat())
+                "drag" -> if (c["n"] == null && c["x"] != null) dragAt(c) else drag((c["n"] as? Number)?.toInt() ?: 0, (c["to"] as? Number)?.toInt() ?: 0, c)
+                "set" -> slide((c["n"] as? Number)?.toInt() ?: 0, (c["to"] as? Number)?.toFloat(), c)
                 "paint" -> paint(c)
                 "back" -> if (performGlobalAction(GLOBAL_ACTION_BACK)) null else "Back failed"
                 "home" -> if (performGlobalAction(GLOBAL_ACTION_HOME)) null else "Home failed"
@@ -512,17 +568,20 @@ class GlideService : AccessibilityService() {
         if (acting && session.isNotEmpty()) setMood("thinking")  // deciding the next step
     }
 
-    private fun tap(n: Int, approvedOrder: Boolean): String? {
+    private fun tap(n: Int, c: Map<String, Any?>): String? {
         val node = nodes.getOrNull(n - 1) ?: return "No element $n on this screen"
         val text = called(node)
+        val there = node.refresh()  // what it says now, not what it said when it was listed
         if (text.startsWith("(icon")) noPlace("", true)?.let { return it }
         if (PAYMENT.containsMatchIn(text) && !COD.containsMatchIn(text)) return "Refused: \"$text\" is a payment option. Only Cash on Delivery is allowed."
-        if (ORDER.containsMatchIn(text) && !approvedOrder) return "Refused: \"$text\" places an order. Ask the user first; it needs a yes for this order."
-        if (approvedOrder && !ORDER.containsMatchIn(text)) return "Refused: element $n (\"$text\") isn't the order button."
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isClickable) target = target.parent
+        gate(node, c)?.let { return it }
+        val target = frame(node)
         if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return null
         val r = Rect().also { node.getBoundsInScreen(it) }
+        if (!there && c["approved"] != null) return CHANGED
+        // Android didn't press it, so a finger does: then what lies on top there counts, if it is something else.
+        val (_, top) = under(r.exactCenterX(), r.exactCenterY())
+        if (top == null || top != node && frame(top) != (target ?: node)) gateAt(PointF(r.exactCenterX(), r.exactCenterY()), c - "approved", "", false)?.let { return it }
         return gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)
     }
 
@@ -531,6 +590,7 @@ class GlideService : AccessibilityService() {
         val what = c["label"] as? String ?: ""
         noPlace(what, c["seen"] == true)?.let { return it }
         val at = place(c["x"], c["y"]) ?: return "That is outside the screen"
+        gateAt(at, c, what, c["hold"] == true)?.let { return it }
         return gesture(at.x, at.y, at.x, at.y, if (c["hold"] == true) 700 else 60)
     }
 
@@ -539,6 +599,7 @@ class GlideService : AccessibilityService() {
         noPlace(c["label"] as? String ?: "", c["seen"] == true)?.let { return it }
         val a = place(c["x"], c["y"]) ?: return "That is outside the screen"
         val b = place(c["x2"], c["y2"]) ?: return "Say where to: x2 and y2, on the screen"
+        ends(a, b, c)?.let { return it }
         return gesture(a.x, a.y, b.x, b.y, 800, holdMs = if (c["hold"] == true) 600 else 0)
     }
 
@@ -547,6 +608,7 @@ class GlideService : AccessibilityService() {
         noPlace(c["label"] as? String ?: "", c["seen"] == true)?.let { return it }
         val a = place(c["x"], c["y"]) ?: return "That is outside the screen"
         val b = place(c["x2"], c["y2"]) ?: return "Say the area: x, y to x2, y2, on the screen"
+        ends(a, b, c)?.let { return it }
         val rows = (kotlin.math.abs(b.y - a.y) / dp(24)).toInt().coerceIn(1, 24)
         val path = Path().apply {
             moveTo(a.x, a.y)
@@ -565,10 +627,11 @@ class GlideService : AccessibilityService() {
     }
 
     /** Puts a slider where the app shows this number. */
-    private fun slide(n: Int, to: Float?): String? {
+    private fun slide(n: Int, to: Float?, c: Map<String, Any?>): String? {
         val bar = nodes.getOrNull(n - 1) ?: return "No element $n on this screen"
         if (to == null) return "Say the number: to"
         if (bar.rangeInfo == null) return "Element $n is not a slider"
+        gate(bar, c)?.let { return it }  // "Slide to pay"
         var before: Pair<Float, Float>? = null; var byHand = false
         for (go in 0 until 5) {
             bar.refresh()
@@ -622,7 +685,6 @@ class GlideService : AccessibilityService() {
         snapshot()
         if (nodes.size >= 5 && !seen) return "Refused: this screen has readable elements. Tap one of them by its number, or look first."
         if (PAYMENT.containsMatchIn(what)) return "Refused: \"$what\" is a payment option."
-        if (ORDER.containsMatchIn(what)) return "Refused: \"$what\" places an order. Ask the user first."
         val risky = nodes.map { called(it) }.firstOrNull { ORDER.containsMatchIn(it) || PAYMENT.containsMatchIn(it) } ?: return null
         return "Refused: \"${risky.take(40)}\" is on this page, so everything here is tapped by its number only."
     }
@@ -743,6 +805,7 @@ class GlideService : AccessibilityService() {
                     else nodes.getOrNull(n - 1))
             ?: return if (n == 0) "The cursor isn't in a field: give the field's number" else "No element $n on this screen"
         if (secret(node)) return "Refused: that field wants a password, OTP, PIN or card detail. The user types those."
+        if (keyboard(node.packageName?.toString() ?: "")) return "Refused: that is the keyboard."
         if (submit && !searchBox(node)) return "Refused: the search key is only pressed in search, address or URL boxes (Enter can send messages). Tap the search button instead."
         node.refresh()
         val wasIn = node.isFocused
@@ -782,8 +845,7 @@ class GlideService : AccessibilityService() {
     /** A search, address or URL box, judged by what the app says the box IS (hint, id, kind, label), never by the words
      *  in it: a chat box with "find" typed in it is still a chat box. */
     private fun searchBox(node: AccessibilityNodeInfo): Boolean =
-        node.isEditable && SEARCH.containsMatchIn(listOfNotNull(node.hintText, node.viewIdResourceName,
-            node.className, node.contentDescription).joinToString(" "))
+        node.isEditable && Risk.searches(listOfNotNull(node.hintText, node.viewIdResourceName, node.contentDescription).map { it.toString() })
 
     /** Undo or redo the last typing. Never over something the user wrote since: then only Viola's own part goes, or nothing. */
     private fun step(back: Boolean): String? {
@@ -822,19 +884,165 @@ class GlideService : AccessibilityService() {
     /** See what is further right (or left) in a row, for instance an editor's tools: the row that element n is in. */
     private fun sideways(right: Boolean, n: Int): String? {
         val m = resources.displayMetrics
+        if (Risk.swipes(root()?.packageName?.toString() ?: "")) return SWIPES
         val y = if (n > 0) Rect().also { (nodes.getOrNull(n - 1) ?: return "No element $n on this screen").getBoundsInScreen(it) }.exactCenterY() else m.heightPixels * 0.5f
         val (a, b) = if (right) 0.82f to 0.22f else 0.22f to 0.82f
         return gesture(m.widthPixels * a, y, m.widthPixels * b, y, 600)
     }
 
     /** Drag from element n to element to (sliders, reordering): a slow press-and-move. */
-    private fun drag(n: Int, to: Int): String? {
+    private fun drag(n: Int, to: Int, c: Map<String, Any?>): String? {
         val a = nodes.getOrNull(n - 1) ?: return "No element $n on this screen"
         val b = nodes.getOrNull(to - 1) ?: return "No element $to on this screen"
         val ra = Rect().also { a.getBoundsInScreen(it) }
         val rb = Rect().also { b.getBoundsInScreen(it) }
+        ends(PointF(ra.exactCenterX(), ra.exactCenterY()), PointF(rb.exactCenterX(), rb.exactCenterY()), c)?.let { return it }
         return gesture(ra.exactCenterX(), ra.exactCenterY(), rb.exactCenterX(), rb.exactCenterY(), 900)
     }
+
+    // --- Asking before something final --------------------------------------------------------------------------------
+
+    private val ticket = Risk.Ticket()
+    @Volatile private var needs: JSONObject? = null  // the question for the user, sent with the next report
+
+    private fun now() = System.currentTimeMillis()
+
+    /** No yes counts any more, and no question stands on the card. */
+    private fun forget() { ticket.clear(); needs = null; question("") }
+
+    /** The part that reacts to a press on this one: itself, or a frame around it. */
+    private fun frame(n: AccessibilityNodeInfo, held: Boolean = false): AccessibilityNodeInfo? {
+        var at: AccessibilityNodeInfo? = n
+        while (at != null && !at.isClickable && !(held && at.isLongClickable)) at = at.parent
+        return at
+    }
+
+    private fun says(n: AccessibilityNodeInfo): List<String> =
+        listOfNotNull(n.text, n.contentDescription, if (Build.VERSION.SDK_INT >= 28) n.tooltipText else null).map { it.toString().trim() }.filter { it.isNotEmpty() }.distinct()
+
+    /** What stands on this screen, for the rules in Risk.kt. */
+    private class Seen(val pkg: String, val round: Risk.Around, val written: List<Pair<Rect, String>>, val head: String)
+
+    private fun look(top: AccessibilityNodeInfo?): Seen {
+        val pkg = top?.packageName?.toString() ?: ""
+        val texts = ArrayList<String>(); val buttons = ArrayList<String>(); val written = ArrayList<Pair<Rect, String>>(); var caption = false; var head = ""
+        val queue = ArrayDeque<AccessibilityNodeInfo>(); top?.let { queue.add(it) }
+        var count = 0; val high = resources.displayMetrics.heightPixels / 7
+        while (queue.isNotEmpty() && count++ < 600) {
+            val n = queue.removeFirst()
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+            if (!n.isVisibleToUser) continue
+            val box = Rect().also { n.getBoundsInScreen(it) }
+            if (n.isEditable) {
+                if (secret(n)) continue
+                val hint = Risk.words("${n.hintText ?: ""} ${n.contentDescription ?: ""} ${if (n.isShowingHintText) n.text ?: "" else ""}")
+                if (Risk.has("caption", hint)) caption = true
+                if (textOf(n).isNotBlank() && !searchBox(n)) written += box to textOf(n)
+                continue
+            }
+            val said = says(n)
+            if (head.isEmpty() && box.top < high && said.isNotEmpty() && !n.text.isNullOrBlank() && said[0].length <= 40) head = said[0]
+            if (n.isClickable) buttons += said.firstOrNull() ?: "" else texts += said
+        }
+        return Seen(pkg, Risk.Around(texts, buttons, written.isNotEmpty(), caption, Risk.editor(pkg)), written, head)
+    }
+
+    /** What is known about this button. A text in a row of a list belongs to somebody's message, not to what the row does. */
+    private fun button(n: AccessibilityNodeInfo, held: Boolean, seen: Seen): Risk.Button {
+        val part = frame(n, held) ?: n
+        val inside = ArrayList<String>(); val queue = ArrayDeque<AccessibilityNodeInfo>(); queue.add(part); var count = 0
+        while (queue.isNotEmpty() && count++ < 40 && inside.size < 8) {
+            val at = queue.removeFirst()
+            for (i in 0 until at.childCount) at.getChild(i)?.let { if (!it.isClickable) queue.add(it) }
+            if (at != part) inside += says(at)
+        }
+        val own = says(part) + if (part == n) emptyList() else says(n).filter { inside.size <= 2 || Risk.words(it).size <= 2 }
+        val at = Rect().also { part.getBoundsInScreen(it) }
+        val beside = at.width() < dp(96) && seen.written.any { (box, _) -> at.centerY() in box.top - dp(24)..box.bottom + dp(24) && at.left - box.right in -dp(60)..dp(72) && at.centerX() > box.centerX() }
+        val id = listOfNotNull(part.viewIdResourceName, n.viewIdResourceName).let { ids -> ids.firstOrNull { Risk.finalId(it) } ?: ids.firstOrNull() ?: "" }
+        val kind = if (part.isEditable || n.isEditable) "field" else if (part.isCheckable) "choice" else "button"
+        return Risk.Button(own.distinct(), inside.distinct(), id, kind, part.className?.endsWith("Button") == true, part.text.isNullOrBlank() && n.text.isNullOrBlank(), beside, held)
+    }
+
+    private fun risk(n: AccessibilityNodeInfo): String? { val seen = look(n.window?.root ?: root()); return Risk.need(button(n, false, seen), seen.round) }
+
+    /** Null when this may be pressed now. Otherwise why not, and `needs` has the question for the user. `what`: the AI's words for a place
+     *  it only sees in a picture. A yes counts for the same button, in the same place, with the same words in the boxes: once. */
+    private fun gate(n: AccessibilityNodeInfo?, c: Map<String, Any?>, what: String = "", held: Boolean = false, at: PointF? = null): String? {
+        val seen = look(n?.window?.root ?: root())
+        val b = n?.let { button(it, held, seen) }
+        val plain = b?.takeIf { it.kind != "field" }?.names.orEmpty()
+        val name = b?.let { Risk.need(it, seen.round) } ?: what.takeIf { Risk.claims(it, !seen.round.editor) || ORDER.containsMatchIn(it) }
+            ?: plain.firstOrNull { ORDER.containsMatchIn(it) } ?: (if (c["confirm"] == true) plain.firstOrNull() ?: what.ifBlank { "this button" } else null)
+        val yes = c["approved"] as? String ?: ""
+        if (name == null) return if (yes.isEmpty()) null else { ticket.clear(); CHANGED }
+        val part = n?.let { frame(it, held) ?: it }
+        val box = Rect().also { part?.getBoundsInScreen(it) }
+        val place = listOf(session, seen.pkg, part?.windowId, name, part?.viewIdResourceName, box, at, c["x2"], c["y2"], c["to"], row(part), DIGITS.replace(seen.head, "#"), seen.written.map { it.second }).joinToString("|")
+        if (yes.isNotEmpty()) return if (ticket.use(yes, place, now())) null else CHANGED
+        val order = ORDER.containsMatchIn(name)
+        val text = wording(name, b == null || Risk.need(b, seen.round) == null && what.isNotEmpty(), order, seen)
+        needs = JSONObject().put("id", ticket.ask(place, text, now())).put("label", name.take(80)).put("app", label(seen.pkg)).put("kind", if (order) "order" else "action").put("text", text)
+        return "Refused: \u201c${name.take(60)}\u201d needs the user's own yes, and the Viola on this PC is too old to ask for it. Update Viola on the PC, or press it yourself."
+    }
+
+    /** The words round a button, without their numbers: "Delete" beside another picture is another button. */
+    private fun row(n: AccessibilityNodeInfo?): Int {
+        val words = ArrayList<String>(); val queue = ArrayDeque<AccessibilityNodeInfo>(); (n?.parent ?: n)?.let { queue.add(it) }; var count = 0
+        while (queue.isNotEmpty() && count++ < 40) { val at = queue.removeFirst(); if (!at.isEditable) words += says(at); for (i in 0 until at.childCount) at.getChild(i)?.let { queue.add(it) } }
+        return DIGITS.replace(words.joinToString("|"), "#").hashCode()
+    }
+
+    /** The question, from what really stands on the screen and not from what the AI says about it. */
+    private fun wording(name: String, looks: Boolean, order: Boolean, seen: Seen): String {
+        val ask = "Shall I press ${if (looks) "what looks like " else ""}\u201c${name.take(60)}\u201d in ${label(seen.pkg)}${if (seen.written.isNotEmpty() && seen.head.isNotEmpty()) " (${seen.head})" else ""}?"
+        val more = when {
+            order -> seen.round.texts.filter { BILL.containsMatchIn(it) && it.length <= 160 }.distinct().take(5).joinToString("\n")
+            seen.written.isNotEmpty() -> "It says: \u201c" + seen.written.joinToString(" / ") { it.second.trim() }.let { if (it.length > 240) it.take(240) + "\u2026" else it } + "\u201d"
+            else -> seen.round.texts.firstOrNull { it.length <= 200 && Risk.question(it) } ?: ""
+        }
+        return if (more.isEmpty()) ask else "$ask\n$more"
+    }
+
+    /** The window and the part in it that a finger would touch here: the smallest thing that reacts, else the smallest there is. Viola's
+     *  own pill and card don't count, they let go of the screen during a gesture. */
+    private fun under(x: Float, y: Float): Pair<AccessibilityWindowInfo?, AccessibilityNodeInfo?> {
+        val r = Rect(); val px = x.toInt(); val py = y.toInt()
+        val at = try { windows.sortedByDescending { it.layer }.firstOrNull { w -> w.getBoundsInScreen(r); r.contains(px, py) && !(w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && w.root?.packageName.let { it == null || it == packageName }) } } catch (_: Exception) { null }
+        val top = (if (at != null) at.root else root()) ?: return at to null
+        var reacts: AccessibilityNodeInfo? = null; var any: AccessibilityNodeInfo? = null; var small = Long.MAX_VALUE; var least = Long.MAX_VALUE; var count = 0
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(top) }
+        while (queue.isNotEmpty() && count++ < 900) {
+            val n = queue.removeFirst()
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+            n.getBoundsInScreen(r)
+            if (!n.isVisibleToUser || !r.contains(px, py)) continue
+            val size = r.width().toLong() * r.height()
+            if (size <= least) { least = size; any = n }
+            if (n.isClickable && size <= small) { small = size; reacts = n }
+        }
+        return at to (reacts ?: any)
+    }
+
+    private fun gateAt(at: PointF, c: Map<String, Any?>, what: String, held: Boolean): String? {
+        val (w, n) = under(at.x, at.y)
+        if (w?.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return "Refused: that is the keyboard, and its keys can send. Type into the field instead."
+        if ((n?.packageName ?: w?.root?.packageName) == packageName) return "Refused: that is Viola's own app."
+        return gate(n, c, what, held, at)
+    }
+
+    /** A drag counts where it begins ("Slide to pay") and where it lets go (the bin). */
+    private fun ends(a: PointF, b: PointF, c: Map<String, Any?>): String? {
+        if (Risk.swipes(root()?.packageName?.toString() ?: "") && kotlin.math.abs(b.x - a.x) > kotlin.math.abs(b.y - a.y)) return SWIPES
+        val what = c["label"] as? String ?: ""
+        if (c["approved"] == null) return gateAt(a, c, what, false) ?: gateAt(b, c, "", false)
+        // The yes was for one end, the first that needed it; the other one must be harmless.
+        val first = under(a.x, a.y).second; val seen = look(first?.window?.root ?: root())
+        val begins = c["confirm"] == true || Risk.claims(what, !seen.round.editor) || ORDER.containsMatchIn(what) || first != null && (Risk.need(button(first, false, seen), seen.round) != null || says(first).any { ORDER.containsMatchIn(it) })
+        return if (begins) gateAt(a, c, what, false) ?: gateAt(b, c - "approved" - "confirm", "", false) else gateAt(b, c, "", false)
+    }
+
+    private fun keyboard(pkg: String) = pkg.contains("inputmethod") || pkg.contains("honeyboard") || pkg.contains("keyboard")
 
     private fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long, holdMs: Long = 0): String? {
         val path = Path().apply { moveTo(x1, y1); lineTo(x2, y2) }
@@ -933,7 +1141,8 @@ class GlideService : AccessibilityService() {
         if (pkg.isNotEmpty()) lastPkg = pkg
         val doc = hashMapOf<String, Any?>("channel" to "screen", "device" to "phone:screen", "cmd_id" to id, "session" to sid, "state" to state,
             "ok" to (error == null), "error" to error, "pkg" to pkg, "screen" to screen, "shot" to null,
-            "user_seq" to userSeq, "user_activity" to userActivity)
+            "user_seq" to userSeq, "user_activity" to userActivity, "asks" to 1, "asking" to ticket.any(now()))
+        needs?.let { doc["needs_yes"] = it; needs = null }
         if (!wantShot || Build.VERSION.SDK_INT < 30) { Link.send("state", doc); return }
         takeScreenshot(android.view.Display.DEFAULT_DISPLAY, worker, object : TakeScreenshotCallback {
             override fun onSuccess(result: ScreenshotResult) {
@@ -988,7 +1197,7 @@ class GlideService : AccessibilityService() {
         listOfNotNull(anchor, bar, cardRoot).forEach { try { wm.removeView(it) } catch (_: Exception) {} }
         anchor = null; bar = null; panel = null; panelParams = null; cardRoot = null; cardParams = null; body = null
         header = null; pillLogo = null; pillStop = null; holeSpacer = null; beacon = null; title = null; field = null
-        nowLine = null; youLine = null; violaLine = null; linesRule = null; dockTab = null
+        nowLine = null; youLine = null; violaLine = null; linesRule = null; dockTab = null; askBox = null; askLine = null; askId = ""; askOpened = false
         placement = null; lastHoleSide = null; lastCutoutRect = null; lastRotation = -1
         pillMovedByUser = false; currentPillWidth = 0; revealed = false; collapsed = true; docked = false; closing = false; flying = false
         shownWord = "Ready"; typed = false; until = ""; mood = "idle"
@@ -1185,7 +1394,7 @@ class GlideService : AccessibilityService() {
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = glass(22); elevation = dp(8).toFloat()
             layoutParams = FrameLayout.LayoutParams(cardW, FrameLayout.LayoutParams.WRAP_CONTENT)
-            addView(caps("Now")); addView(nowLine)
+            addView(caps("Now")); addView(nowLine); addView(askView())
             linesRule = rule().apply { visibility = View.GONE }
             addView(linesRule)
             listOf(youLine, violaLine).forEach { v -> v?.let { addView(it); it.setPadding(0, dp(4), 0, dp(2)) } }
@@ -1731,6 +1940,9 @@ class GlideService : AccessibilityService() {
         // The pill's word, from the phrases the PC sends and the reasons a task ends with.
         private val WAITING = Regex("^paused\\b|\\bwaiting for you\\b|\\btook over\\b", RegexOption.IGNORE_CASE)
         private val IDLE = Regex("\\bnext instruction\\b|\\bwaiting for what\\b|^ready\\b", RegexOption.IGNORE_CASE)
+        private val MOVED = setOf(AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        private const val CHANGED = "Refused: the screen changed after the user's yes, or the yes came too late, so nothing was pressed."
+        private const val SWIPES = "Refused: in this app a sideways swipe can delete or archive a message. Open it and use its buttons."
         private val DONE = Regex("^done\\b", RegexOption.IGNORE_CASE)
         private val STOPPED = Regex("\\bstopped\\b", RegexOption.IGNORE_CASE)
 
@@ -1740,6 +1952,7 @@ class GlideService : AccessibilityService() {
         private val COD = Regex("cash on delivery|pay on delivery|\\bcod\\b", RegexOption.IGNORE_CASE)
         private val ORDER = Regex("place (your )?order|confirm (the )?order|buy now|complete (the )?order|order now|proceed to pay|continue to payment|pay & place|swipe to pay", RegexOption.IGNORE_CASE)
         private val SEARCH = Regex("search|find|address|\\burl\\b", RegexOption.IGNORE_CASE)  // typed into anew each time
+        private val BILL = Regex("₹|\\brs\\b|\\$|€|£|total|deliver|address|cash on|\\bcod\\b|\\bpay|qty|quantity", RegexOption.IGNORE_CASE)
         private val SECRET = Regex("password|passcode|\\botp\\b|one.time|\\bpin\\b|cvv|card number|expiry|upi id", RegexOption.IGNORE_CASE)
     }
 }

@@ -32,7 +32,8 @@ A routine asks its questions again each time: a saved "send" still needs your ye
 - **Your own video doesn't count.** While the PC or phone plays sound, only clear commands such as "stop" are taken.
 - **Where it works.** The device you give the task on. Say "on my phone" or "on my laptop" to choose the other one.
 - **Bigger tasks.** In Settings you choose whether ChatGPT or Claude does them.
-- **It asks first** before it sends, deletes, posts or installs. Press the answer: a spoken "yes" is not taken.
+- **It asks first** before it presses a button that sends, deletes, posts or installs. Press the answer: a spoken "yes" is not taken. For a task on the
+  phone the question stands on the phone, and in the bar on the PC too while Glide is open there.
 
 ## Stop it
 

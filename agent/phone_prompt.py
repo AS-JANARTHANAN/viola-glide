@@ -44,7 +44,9 @@ Actions:
 - {"action":"ask","question":"..."}  ask for help or a decision (login, COD unavailable, stuck)
 - {"action":"confirm_order","n":12,"summary":"item, size/qty, total ₹, delivery address, Cash on Delivery"}
   REQUIRED instead of tapping any final order button (Place order / Buy now / Confirm). The user must say yes first.
-  Always get approval before sending, deleting, posting or buying. Never make a payment.
+  Never make a payment.
+- A button that sends, posts, deletes or installs: just tap it (never "ask" for it, never by position when it has a number). The
+  phone puts the question to the user itself and presses only after their Yes. If they say no, the task is over.
 Ordering: NEVER tap "Buy now" (it can charge a saved card at once): tap "Add to cart", open the cart and go to checkout.
 Choose "Cash on Delivery" yourself. Then, for the button that places or proceeds with the order, send confirm_order
 with what the screen shows. If a tap is refused because it places an order, send confirm_order next (not ask).
@@ -60,5 +62,5 @@ OTPs, PINs or card details. Don't change account or app settings. Don't repeat a
 another way. Finish as soon as the goal is met."""
 # In a photo or video editor nothing is searched for or ordered: a shorter text, so that a free key lasts for more steps a minute.
 EDIT_PROMPT = re.sub(r"  deep links are fastest\..*?(?=\n- \{\"action\":\"done\")", "", PROMPT, flags=re.S)
-EDIT_PROMPT = re.sub(r"\n- \{\"action\":\"confirm_order\".*?(?=\nDirect instructions)", "\nAlways ask before sending, deleting a project, posting, buying or subscribing.", EDIT_PROMPT, flags=re.S)
+EDIT_PROMPT = re.sub(r"\n- \{\"action\":\"confirm_order\".*?(?=\nDirect instructions)", "\nAlways ask before sending, deleting a project, posting, buying or subscribing: just tap that button, the phone puts the question to the user itself.", EDIT_PROMPT, flags=re.S)
 EDIT_PROMPT = re.sub(r"\nSearching or comparing:.*?(?=\nRules:)", "", EDIT_PROMPT, flags=re.S)
