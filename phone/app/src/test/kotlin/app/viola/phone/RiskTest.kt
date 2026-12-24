@@ -111,16 +111,30 @@ class RiskTest {
         assertFalse("a message box in a find screen", Risk.searches(listOf("Type a message", "app:id/chat_search_input")))
     }
 
+    @Test fun aSignBesideTheWord() {
+        for (n in listOf("\u00D7", "+", "\u203A", "\uD83D\uDC4D")) assertNull(n, Risk.need(Button(emptyList(), inside = listOf(n)), Around(texts = listOf("Delete it?", "Permanently"))).takeIf { it != "a button without a name" })
+        assertNull(Risk.need(Button(emptyList(), inside = listOf("\u00D7")), Around()))
+        assertEquals("Delete", Risk.need(Button(emptyList(), inside = listOf("\uE872", "Delete")), Around()))
+        assertEquals("Delete", Risk.need(Button(emptyList(), inside = listOf("\uE872", "Delete", "Removes it")), Around()))
+    }
+
+    @Test fun privateBoxesByTheirNames() {
+        for (n in listOf("Password", "Enter OTP", "CVV", "Card number", "UPI PIN", "app:id/et_card_number", "app:id/otpInput", "One-time code")) assertTrue(n, Risk.private(listOf(n)))
+        for (n in listOf("Message", "Shipping address", "Pinned", "app:id/entry", "Search", "Option")) assertFalse(n, Risk.private(listOf(n)))
+    }
+
     @Test fun oneYesForOnePress() {
+        fun at(what: String, vararg box: Int) = Risk.Place(mapOf("button" to what), box.toList(), 10)
         val t = Risk.Ticket(1000)
-        val id = t.ask("chat|Send", "Shall I?", 0)
+        val id = t.ask(at("chat|Send", 5, 5), "Shall I?", 0)
         assertTrue(t.open(id, 999)); assertFalse("too late", t.open(id, 1000)); assertFalse(t.open("", 5)); assertFalse(t.open("x", 5))
-        assertTrue(t.use(id, "chat|Send", 10))
-        assertFalse("used up", t.use(id, "chat|Send", 11))
-        assertFalse("another chat", t.use(t.ask("chat|Send", "", 0), "other|Send", 1))
-        val old = t.ask("a", "", 0); val new = t.ask("b", "", 0)
-        assertNotEquals(old, new); assertFalse("a new question ends the old one", t.use(old, "a", 1)); assertFalse("and a wrong answer the new one", t.use(new, "b", 1))
-        val gone = t.ask("a", "", 0); t.clear(); assertFalse(t.use(gone, "a", 1)); assertFalse(t.any(1))
-        assertFalse("nobody asked", t.use("", "", 0))
+        assertTrue("a little lower now", t.use(id, at("chat|Send", 5, 14), 10))
+        assertFalse("used up", t.use(id, at("chat|Send", 5, 5), 11))
+        assertFalse("another chat", t.use(t.ask(at("chat|Send"), "", 0), at("other|Send"), 1)); assertEquals(listOf("button"), t.moved)
+        assertFalse("another row", t.use(t.ask(at("Delete", 5, 5), "", 0), at("Delete", 5, 80), 1)); assertEquals(listOf("position"), t.moved)
+        val old = t.ask(at("a"), "", 0); val new = t.ask(at("b"), "", 0)
+        assertNotEquals(old, new); assertFalse("a new question ends the old one", t.use(old, at("a"), 1)); assertFalse("and a wrong answer the new one", t.use(new, at("b"), 1))
+        val gone = t.ask(at("a"), "", 0); t.clear(); assertFalse(t.use(gone, at("a"), 1)); assertFalse(t.any(1))
+        assertFalse("nobody asked", t.use("", Risk.Place(emptyMap()), 0))
     }
 }

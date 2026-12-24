@@ -460,14 +460,19 @@ def _from_call(room: str, m: dict) -> None:
                 _drop(job)
             if x.get("stop") and (not ident or job.doc_id == ident or not job.doc_id):
                 _stop(job)
-            if job.waiting_order and x.get("approval") in (True, False):
-                job.approval = bool(x["approval"])
-                job.approved.set()
+            _relayed(job, x)
     elif kind == "gone":  # the call ended or dropped
         for job in [j for j in _now.values() if j and j.room == room]:
             job.call_over = True
     elif kind == "hello" and _live is not None:
         CALLS.send(room, {"t": "live", "device": "laptop"})
+
+
+def _relayed(job: Job, x: dict) -> None:
+    """An answer that was said on a call. It never counts for something final on the phone: there Yes has to be pressed."""
+    if job.waiting_order and x.get("approval") in (True, False) and (job.device == "laptop" or job.waiting_kind == "continue"):
+        job.approval = bool(x["approval"])
+        job.approved.set()
 
 
 def _clear_answer(job: Job) -> None:
@@ -490,9 +495,7 @@ def _watch_job(job: Job):
             if x.get("stop") and not job.stop:
                 _stop(job)
             job.call_over = job.call_over or bool(x.get("call_over"))
-            if job.waiting_order and x.get("approval") in (True, False):
-                job.approval = bool(x["approval"])
-                job.approved.set()
+            _relayed(job, x)
 
     return _jobs().document(job.doc_id).on_snapshot(on)
 

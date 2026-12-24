@@ -36,6 +36,8 @@ final: cant be undone, cannot be undone, can not be undone, can never be undone,
 final: cannot be restored, cant undo, cannot undo, permanently, no undo, lost forever, deleted forever, நிரந்தரமாக, மீட்க முடியாது, திரும்பப் பெற முடியாது
 box: share, reply, comment, add comment, பகிர், பதிலளி, கருத்து
 caption: caption, whats on your mind, whats happening, say something, start a post, write a post, description
+private: password, passcode, passphrase, passwort, pin, otp, cvv, cvc, cvn, card number, cardnumber, expiry, expiration date, upi id, upi pin, one time, verification code, security code
+private: 2fa, authenticator code, கடவுச்சொல், ஓடிபி
 voice: voice message, voice note, hold to record, hold to talk, record voice, push to talk
 id_button: btn, button, fab, icon, ic, iv, ib, action, bt
 id_do: trash, trashcan
@@ -136,7 +138,7 @@ def _lines(screen: str) -> list[tuple[str, str, str]]:
 
 def old_phone(cmd: dict, screen: str, pkg: str = "") -> str:
     """The name of what this step would press for good, "" when it is harmless. For a phone app from before the phone itself asked:
-    it only sends its list of names, so what can't be told from them counts as final when something is written on that screen."""
+    it only sends its list of names, so what can't be told from them counts as final."""
     kind, lines = cmd.get("action"), _lines(screen)
     if kind not in ("tap", "drag", "paint", "set"):
         return ""
@@ -152,6 +154,8 @@ def old_phone(cmd: dict, screen: str, pkg: str = "") -> str:
             continue
         w = words(name)
         nameless = name.startswith("(icon")
-        if cmd.get("confirm") or final(name, soft, extra="box" if written else "") or nameless and (written or asks) or asks and w and all(x in _SETS["affirm"] for x in w):
-            return "a button without a name" if nameless else name
+        if nameless and (soft or claims(str(cmd.get("label") or ""), soft)):  # nobody can tell what it does; in a video editor they are tools
+            return "a button without a name"
+        if cmd.get("confirm") or final(name, soft, extra="box" if written else "") or asks and w and all(x in _SETS["affirm"] for x in w):
+            return name
     return ""

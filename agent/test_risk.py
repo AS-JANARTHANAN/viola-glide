@@ -40,7 +40,12 @@ class OldPhone(unittest.TestCase):
     def test_by_number(self):
         found = [risk.old_phone({"action": "tap", "n": n}, self.CHAT) for n in range(1, 7)]
         self.assertEqual(found, ["", "", "a button without a name", "", "Send", ""])
-        self.assertEqual(risk.old_phone({"action": "tap", "n": 1}, "1 [button] (icon at 72 553)"), "")
+
+    def test_a_nameless_button(self):
+        bin_, tap = "1 [button] (icon at 72 553)", {"action": "tap", "n": 1}
+        self.assertEqual(risk.old_phone(tap, bin_), "a button without a name")
+        self.assertEqual(risk.old_phone(tap, bin_, "com.instagram.basel"), "", "a tool in a video editor")
+        self.assertEqual(risk.old_phone({**tap, "label": "red trash can"}, bin_, "com.instagram.basel"), "a button without a name")
 
     def test_an_answer_to_a_dialog(self):
         dialog = "1 [text] Delete this chat?\n2 [button] Cancel\n3 [button] OK"

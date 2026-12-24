@@ -29,6 +29,8 @@ final: cant be undone, cannot be undone, can not be undone, can never be undone,
 final: cannot be restored, cant undo, cannot undo, permanently, no undo, lost forever, deleted forever, நிரந்தரமாக, மீட்க முடியாது, திரும்பப் பெற முடியாது
 box: share, reply, comment, add comment, பகிர், பதிலளி, கருத்து
 caption: caption, whats on your mind, whats happening, say something, start a post, write a post, description
+private: password, passcode, passphrase, passwort, pin, otp, cvv, cvc, cvn, card number, cardnumber, expiry, expiration date, upi id, upi pin, one time, verification code, security code
+private: 2fa, authenticator code, கடவுச்சொல், ஓடிபி
 voice: voice message, voice note, hold to record, hold to talk, record voice, push to talk
 id_button: btn, button, fab, icon, ic, iv, ib, action, bt
 id_do: trash, trashcan

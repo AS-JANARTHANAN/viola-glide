@@ -31,7 +31,7 @@ Actions:
   "more" 30 to 45, "a lot" 60; for less, below zero. Add to what it shows now when more of the same is asked for
 - {"action":"paint","x":520,"y":60,"x2":960,"y2":700,"label":"right half"}  after a look: rubs over this area with a brush tool, by position
 - A line like "12 [button] (icon at 72 553)" is a button with no name, 72 of 1000 across and 553 down. Don't guess what it is: look first,
-  find it on the picture, then tap its number.
+  find it on the picture, then tap its number and say in "label" what it shows ("bin", "paper plane").
 - {"action":"look"}  a picture of the screen, only when what you need has no number (a clip, a video timeline, a drawing). With the picture you can also
   touch by position, x and y from 0 to 1000 across and down, one action per reply: {"action":"tap","x":500,"y":820,"label":"what is there"} and
   {"action":"drag","x":700,"y":820,"x2":400,"y2":820,"label":"..."}; "hold":true rests on it first (a menu, picking up a clip)

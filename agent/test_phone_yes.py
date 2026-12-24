@@ -204,6 +204,11 @@ class Words(Case):
         self.assertEqual((pressed, got, said), (["Send"], [{}], "All done."))
         self.assertEqual(phone_link.PHONE_OPS["answer"](v, {"id": "q1", "yes": True}).get("error", "")[:8], "That que")
 
+    def test_a_yes_from_a_call(self):
+        pressed, got, said = self.during(lambda q: [sa._relayed(sa._now["phone"], {"approval": True})])
+        self.assertEqual(pressed, [])
+        self.assertIn("nobody answered", said)
+
     def test_the_other_way_to_answer_is_shut(self):
         pressed, got, _ = self.during(lambda q: sa.approve_screen_order(True))
         self.assertIn("press on Yes", got[0])

@@ -34,14 +34,15 @@ object Risk {
         val soft = !a.editor
         if (b.kind == "choice") return names.firstOrNull { consent(it) }  // "Delete after 30 days" only chooses
         // A row of a chat or a list has a name, a text and a time in it: those are what somebody wrote, not what the row does.
-        val own = names + if (b.inside.size in 1..2) b.inside.take(1) else emptyList()
+        val inside = b.inside.filter { words(it).isNotEmpty() }  // not the "\u00D7" beside it
+        val own = names + if (inside.size in 1..2) inside.take(1) else emptyList()
         for (n in own) {
             if (final(n, soft, b.sure) || a.written && final(n, soft, b.sure, "box") || a.caption && words(n) == listOf("share")) return n
             if (b.held && has("voice", words(n))) return n
         }
         if (b.drawing) names.firstOrNull { words(it).let { w -> w == listOf("trash") || w == listOf("bin") } }?.let { return it }
         if (own.any { words(it) == listOf("your", "story") } && a.buttons.any { words(it) == listOf("close", "friends") }) return own.first()
-        val told = names.isNotEmpty() || b.inside.any { words(it).isNotEmpty() }
+        val told = names.isNotEmpty() || inside.isNotEmpty()
         if (!told && finalId(b.id)) return Names.ofId(b.id).ifEmpty { "a button without a name" }
         if (!told && b.beside && Names.ofId(b.id).isEmpty()) return "the button beside your text"
         val label = own.firstOrNull() ?: ""
@@ -133,16 +134,28 @@ object Risk {
 
     private fun consent(label: String) = words(label).let { w -> w.size <= LONG && w.take(3).any { it in setOf("accept", "agree", "allow", "consent") } && w[0] !in Words.set("before") }
 
-    private fun wayOut(label: String) = words(label).let { it[0] in Words.set("before") || has("way_out", it, true) }
+    private fun wayOut(label: String) = words(label).let { it.isNotEmpty() && it[0] in Words.set("before") || has("way_out", it, true) }
+
+    /** Is this box for a password, a code or a card? Judged by what the app calls it: "my OTP is late" in a chat box makes it no code box. */
+    fun private(names: List<String>): Boolean = names.any { n -> has("private", words(n.substringAfterLast('/').replace('_', ' ').replace(Regex("([a-z])([A-Z])"), "$1 $2"))) }
+
+    /** Where a button stands: `parts` by name, and its edges, which may be a little off (a keyboard, a line that came in). */
+    class Place(val parts: Map<String, String>, val box: List<Int> = emptyList(), private val slack: Int = 0) {
+        /** What differs, by name. */
+        fun differs(o: Place): List<String> = (parts.keys + o.parts.keys).filter { parts[it] != o.parts[it] } +
+            if (box.size == o.box.size && box.indices.all { kotlin.math.abs(box[it] - o.box[it]) <= slack }) emptyList() else listOf("position")
+    }
 
     /** One question at a time, and one press for one yes. The number is made here on the phone, so nobody else can know it before the
      *  question was asked; it counts for the same button on the same screen, once, and not for long. */
     class Ticket(private val lasts: Long = 310_000) {
-        private var id = ""; private var place = ""; private var until = 0L
+        private var id = ""; private var place = Place(emptyMap()); private var until = 0L
         var question = ""; private set
         var since = 0L; private set
 
-        @Synchronized fun ask(place: String, question: String, now: Long): String {
+        var moved = listOf<String>(); private set  // why the last yes didn't fit
+
+        @Synchronized fun ask(place: Place, question: String, now: Long): String {
             id = Wire.nonce(); this.place = place; this.question = question; since = now; until = now + lasts
             return id
         }
@@ -152,12 +165,13 @@ object Risk {
         @Synchronized fun any(now: Long) = id.isNotEmpty() && now < until
 
         /** Is this the yes for this place? Whatever the answer, it is used up. */
-        @Synchronized fun use(id: String, place: String, now: Long): Boolean {
-            val good = open(id, now) && place == this.place
+        @Synchronized fun use(id: String, place: Place, now: Long): Boolean {
+            moved = if (!open(id, now)) listOf("time") else place.differs(this.place)
+            val good = moved.isEmpty()
             clear()
             return good
         }
 
-        @Synchronized fun clear() { id = ""; place = ""; question = ""; until = 0L }
+        @Synchronized fun clear() { id = ""; place = Place(emptyMap()); question = ""; until = 0L }
     }
 }
